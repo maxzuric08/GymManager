@@ -3,47 +3,83 @@ const assert = require("node:assert/strict");
 
 const {
   EMAIL_ERROR_CODES,
+  buildRawEmail,
   createEmailSender,
   sendMembershipExpirationEmail,
 } = require("../src/services/emailService");
 
-test("un fallo del proveedor no registra ni devuelve su detalle", async () => {
-  const originalKey = process.env.RESEND_API_KEY;
-  const originalFrom = process.env.EMAIL_FROM;
+const withGmailConfiguration = async (run) => {
+  const original = {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
+    sender: process.env.GMAIL_SENDER,
+  };
+
+  process.env.GOOGLE_CLIENT_ID = "test-client-id";
+  process.env.GOOGLE_CLIENT_SECRET = "test-client-secret";
+  process.env.GOOGLE_REFRESH_TOKEN = "test-refresh-token";
+  process.env.GMAIL_SENDER = "sender@example.test";
+
+  try {
+    await run();
+  } finally {
+    if (original.clientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+    else process.env.GOOGLE_CLIENT_ID = original.clientId;
+    if (original.clientSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
+    else process.env.GOOGLE_CLIENT_SECRET = original.clientSecret;
+    if (original.refreshToken === undefined) delete process.env.GOOGLE_REFRESH_TOKEN;
+    else process.env.GOOGLE_REFRESH_TOKEN = original.refreshToken;
+    if (original.sender === undefined) delete process.env.GMAIL_SENDER;
+    else process.env.GMAIL_SENDER = original.sender;
+  }
+};
+
+test("serializa un correo Gmail API con remitente, destinatario y HTML", () => {
+  const raw = buildRawEmail({
+    from: "sender@example.test",
+    to: "member@example.test",
+    subject: "Confirmación",
+    html: "<strong>Funciona</strong>",
+  });
+  const decoded = Buffer.from(raw, "base64url").toString("utf8");
+
+  assert.match(decoded, /From: sender@example\.test/);
+  assert.match(decoded, /To: member@example\.test/);
+  assert.match(decoded, /Content-Type: text\/html/);
+  assert.match(decoded, /<strong>Funciona<\/strong>/);
+});
+
+test("un fallo de Gmail API no registra ni devuelve su detalle", async () => {
   const originalConsoleError = console.error;
   const logged = [];
-
-  process.env.RESEND_API_KEY = "test-key";
-  process.env.EMAIL_FROM = "GymManager <onboarding@resend.dev>";
   console.error = (...args) => logged.push(args.join(" "));
   const sendEmail = createEmailSender({
     createClient: () => ({
-      emails: { send: async () => ({ error: { message: "provider-detail-should-not-leak" } }) },
+      users: {
+        messages: {
+          send: async () => { throw new Error("provider-detail-should-not-leak"); },
+        },
+      },
     }),
   });
 
   try {
-    const result = await sendEmail({ to: "member@example.test" }, "membership-expiration");
-
-    assert.deepEqual(result, { success: false, error: EMAIL_ERROR_CODES.SEND_FAILED });
+    await withGmailConfiguration(async () => {
+      const result = await sendEmail({ to: "member@example.test" }, "membership-expiration");
+      assert.deepEqual(result, { success: false, error: EMAIL_ERROR_CODES.SEND_FAILED });
+    });
     assert.deepEqual(logged, ["[email] membership-expiration failed: EMAIL_PROVIDER_SEND_FAILED"]);
     assert.doesNotMatch(logged.join(" "), /provider-detail-should-not-leak/);
   } finally {
-    if (originalKey === undefined) delete process.env.RESEND_API_KEY;
-    else process.env.RESEND_API_KEY = originalKey;
-    if (originalFrom === undefined) delete process.env.EMAIL_FROM;
-    else process.env.EMAIL_FROM = originalFrom;
     console.error = originalConsoleError;
   }
 });
 
-test("sin configuración del proveedor el recordatorio falla de forma segura", async () => {
-  const originalKey = process.env.RESEND_API_KEY;
-  const originalFrom = process.env.EMAIL_FROM;
+test("sin configuración Gmail el recordatorio falla de forma segura", async () => {
+  const originalKey = process.env.GOOGLE_REFRESH_TOKEN;
   const originalConsoleError = console.error;
-
-  delete process.env.RESEND_API_KEY;
-  delete process.env.EMAIL_FROM;
+  delete process.env.GOOGLE_REFRESH_TOKEN;
   console.error = () => {};
 
   try {
@@ -55,10 +91,8 @@ test("sin configuración del proveedor el recordatorio falla de forma segura", a
     );
     assert.deepEqual(result, { success: false, error: EMAIL_ERROR_CODES.NOT_CONFIGURED });
   } finally {
-    if (originalKey === undefined) delete process.env.RESEND_API_KEY;
-    else process.env.RESEND_API_KEY = originalKey;
-    if (originalFrom === undefined) delete process.env.EMAIL_FROM;
-    else process.env.EMAIL_FROM = originalFrom;
+    if (originalKey === undefined) delete process.env.GOOGLE_REFRESH_TOKEN;
+    else process.env.GOOGLE_REFRESH_TOKEN = originalKey;
     console.error = originalConsoleError;
   }
 });

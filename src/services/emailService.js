@@ -1,4 +1,4 @@
-const { Resend } = require("resend");
+const { google } = require("googleapis");
 
 const EMAIL_ERROR_CODES = Object.freeze({
   NOT_CONFIGURED: "EMAIL_PROVIDER_NOT_CONFIGURED",
@@ -6,14 +6,37 @@ const EMAIL_ERROR_CODES = Object.freeze({
 });
 
 const isEmailConfigured = () => Boolean(
-  process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()
+  process.env.GOOGLE_CLIENT_ID?.trim()
+  && process.env.GOOGLE_CLIENT_SECRET?.trim()
+  && process.env.GOOGLE_REFRESH_TOKEN?.trim()
+  && process.env.GMAIL_SENDER?.trim()
 );
 
 const logEmailFailure = (operation, code) => {
   console.error(`[email] ${operation} failed: ${code}`);
 };
 
-const createEmailSender = ({ createClient = (apiKey) => new Resend(apiKey) } = {}) =>
+const createGmailClient = () => {
+  const oauthClient = new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET
+  );
+  oauthClient.setCredentials({ refresh_token: process.env.GOOGLE_REFRESH_TOKEN });
+  return google.gmail({ version: "v1", auth: oauthClient });
+};
+
+const buildRawEmail = ({ from, to, subject, html }) => Buffer.from([
+  `From: ${from}`,
+  `To: ${to}`,
+  `Subject: ${subject}`,
+  "MIME-Version: 1.0",
+  "Content-Type: text/html; charset=utf-8",
+  "Content-Transfer-Encoding: 8bit",
+  "",
+  html,
+].join("\r\n"), "utf8").toString("base64url");
+
+const createEmailSender = ({ createClient = createGmailClient } = {}) =>
   async (mailOptions, operation) => {
     if (!isEmailConfigured()) {
       logEmailFailure(operation, EMAIL_ERROR_CODES.NOT_CONFIGURED);
@@ -21,8 +44,11 @@ const createEmailSender = ({ createClient = (apiKey) => new Resend(apiKey) } = {
     }
 
     try {
-      const result = await createClient(process.env.RESEND_API_KEY).emails.send(mailOptions);
-      if (result?.error) throw new Error("Email provider rejected the request");
+      const gmail = createClient();
+      await gmail.users.messages.send({
+        userId: "me",
+        requestBody: { raw: buildRawEmail(mailOptions) },
+      });
       return { success: true };
     } catch {
       logEmailFailure(operation, EMAIL_ERROR_CODES.SEND_FAILED);
@@ -35,7 +61,7 @@ const sendEmail = createEmailSender();
 // Función para enviar email de vencimiento de membresía
 const sendMembershipExpirationEmail = async (userEmail, userName, planName, expirationDate) => {
   const mailOptions = {
-    from: process.env.EMAIL_FROM,
+    from: process.env.GMAIL_SENDER,
     to: userEmail,
     subject: '⏰ Tu membresía está próxima a vencer',
     html: `
@@ -96,7 +122,7 @@ const buildMembershipConfirmationEmail = ({ userEmail, userName, plan, startDate
   }).format(Number(plan.cost || 0));
 
   return {
-    from: process.env.EMAIL_FROM,
+    from: process.env.GMAIL_SENDER,
     to: userEmail,
     subject: "✅ Confirmacion de tu membresia GymManager",
     html: `
@@ -133,7 +159,7 @@ const sendMembershipConfirmationEmail = async (details) => {
 const formatClassTime = (value) => String(value || "").slice(0, 5);
 
 const buildClassCancellationEmail = ({ userEmail, userName, className, classDate, startTime, endTime }) => ({
-  from: process.env.EMAIL_FROM,
+  from: process.env.GMAIL_SENDER,
   to: userEmail,
   subject: "⚠️ Tu reserva fue cancelada",
   html: `
@@ -168,5 +194,7 @@ module.exports = {
   sendMembershipConfirmationEmail,
   EMAIL_ERROR_CODES,
   isEmailConfigured,
+  buildRawEmail,
+  createGmailClient,
   createEmailSender,
 };
