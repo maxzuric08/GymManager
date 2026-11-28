@@ -3,6 +3,11 @@ const mercadoPago = require("../services/mercadoPago.service");
 
 const { assignMembership, notifyMembershipConfirmation } = require("../services/membership.service");
 
+const getCheckoutUrl = (preference, accessToken = process.env.MP_ACCESS_TOKEN) => {
+  const isSandbox = accessToken?.startsWith("TEST-");
+  return isSandbox ? preference.sandbox_init_point : preference.init_point;
+};
+
 const getMyPayments = async (req, res) => {
   try {
     await syncPendingPayments(req.user.id);
@@ -147,7 +152,7 @@ const createCheckout = async (req, res) => {
       externalReference
     );
 
-    const checkoutUrl = preference.init_point;
+    const checkoutUrl = getCheckoutUrl(preference);
     if (!preference.id || !checkoutUrl) {
       throw new Error("Mercado Pago no devolvio una preferencia valida");
     }
@@ -391,4 +396,12 @@ const getAllPayments = async (req, res) => {
   }
 };
 
-module.exports = { createCheckout, getMyPayments, paymentReturn, webhook, getAllPayments, processPayment };
+module.exports = {
+  createCheckout,
+  getMyPayments,
+  paymentReturn,
+  webhook,
+  getAllPayments,
+  processPayment,
+  getCheckoutUrl,
+};

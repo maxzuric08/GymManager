@@ -6,7 +6,7 @@ const {
   calculateExpirationDate,
 } = require("../src/services/membership.service");
 const { buildMembershipConfirmationEmail } = require("../src/services/emailService");
-const { processPayment } = require("../src/controllers/payments.controllers");
+const { processPayment, getCheckoutUrl } = require("../src/controllers/payments.controllers");
 
 const plan = {
   plan_id: 3,
@@ -70,6 +70,16 @@ test("el email de confirmacion formatea fechas devueltas por PostgreSQL", () => 
 
   assert.doesNotMatch(email.html, /Invalid Date/);
   assert.match(email.html, /25 de febrero de 2026/);
+});
+
+test("usa el checkout Sandbox con credenciales de prueba", () => {
+  const preference = {
+    init_point: "https://www.mercadopago.com.ar/checkout/live",
+    sandbox_init_point: "https://sandbox.mercadopago.com.ar/checkout/test",
+  };
+
+  assert.equal(getCheckoutUrl(preference, "TEST-access-token"), preference.sandbox_init_point);
+  assert.equal(getCheckoutUrl(preference, "APP_USR-access-token"), preference.init_point);
 });
 
 function paymentDependencies({ status = "approved", processedAt: initialProcessedAt = null } = {}) {
