@@ -1,22 +1,77 @@
-const nodemailer = require('nodemailer');
+const { google } = require("googleapis");
 
-// Configurar transporte de email
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD,
-  }
+const EMAIL_ERROR_CODES = Object.freeze({
+  NOT_CONFIGURED: "EMAIL_PROVIDER_NOT_CONFIGURED",
+  SEND_FAILED: "EMAIL_PROVIDER_SEND_FAILED",
 });
+
+const isEmailConfigured = () => Boolean(
+  process.env.GOOGLE_CLIENT_ID?.trim()
+  && process.env.GOOGLE_CLIENT_SECRET?.trim()
+  && process.env.GOOGLE_REFRESH_TOKEN?.trim()
+  && process.env.GMAIL_SENDER?.trim()
+);
+
+const logEmailFailure = (operation, code) => {
+  console.error(`[email] ${operation} failed: ${code}`);
+};
+
+const createGmailClient = () => {
+  const oauthClient = new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET
+  );
+  oauthClient.setCredentials({ refresh_token: process.env.GOOGLE_REFRESH_TOKEN });
+  return google.gmail({ version: "v1", auth: oauthClient });
+};
+
+const encodeEmailHeader = (value) => {
+  const headerValue = String(value ?? "");
+  return /[^\x20-\x7E]/.test(headerValue)
+    ? `=?UTF-8?B?${Buffer.from(headerValue, "utf8").toString("base64")}?=`
+    : headerValue;
+};
+
+const buildRawEmail = ({ from, to, subject, html }) => Buffer.from([
+  `From: ${from}`,
+  `To: ${to}`,
+  `Subject: ${encodeEmailHeader(subject)}`,
+  "MIME-Version: 1.0",
+  "Content-Type: text/html; charset=utf-8",
+  "Content-Transfer-Encoding: 8bit",
+  "",
+  html,
+].join("\r\n"), "utf8").toString("base64url");
+
+const createEmailSender = ({ createClient = createGmailClient } = {}) =>
+  async (mailOptions, operation) => {
+    if (!isEmailConfigured()) {
+      logEmailFailure(operation, EMAIL_ERROR_CODES.NOT_CONFIGURED);
+      return { success: false, error: EMAIL_ERROR_CODES.NOT_CONFIGURED };
+    }
+
+    try {
+      const gmail = createClient();
+      await gmail.users.messages.send({
+        userId: "me",
+        requestBody: { raw: buildRawEmail(mailOptions) },
+      });
+      return { success: true };
+    } catch {
+      logEmailFailure(operation, EMAIL_ERROR_CODES.SEND_FAILED);
+      return { success: false, error: EMAIL_ERROR_CODES.SEND_FAILED };
+    }
+  };
+
+const sendEmail = createEmailSender();
 
 // Función para enviar email de vencimiento de membresía
 const sendMembershipExpirationEmail = async (userEmail, userName, planName, expirationDate) => {
-  try {
-    const mailOptions = {
-      from: process.env.EMAIL_USER,
-      to: userEmail,
-      subject: '⏰ Tu membresía está próxima a vencer',
-      html: `
+  const mailOptions = {
+    from: process.env.GMAIL_SENDER,
+    to: userEmail,
+    subject: '⏰ Tu membresía está próxima a vencer',
+    html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
             <h1 style="margin: 0;">¡Atención!</h1>
@@ -48,15 +103,9 @@ const sendMembershipExpirationEmail = async (userEmail, userName, planName, expi
           </div>
         </div>
       `
-    };
+  };
 
-    await transporter.sendMail(mailOptions);
-    console.log(`Email enviado a ${userEmail}`);
-    return { success: true };
-  } catch (error) {
-    console.error('Error enviando email:', error);
-    return { success: false, error: error.message };
-  }
+  return sendEmail(mailOptions, "membership-expiration");
 };
 
 const escapeHtml = (value) => String(value ?? "")
@@ -66,8 +115,14 @@ const escapeHtml = (value) => String(value ?? "")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#039;");
 
-const formatDate = (date) => new Date(`${String(date).slice(0, 10)}T00:00:00Z`)
+const formatDate = (date) => {
+  const dateOnly = date instanceof Date
+    ? date.toISOString().slice(0, 10)
+    : String(date).slice(0, 10);
+
+  return new Date(`${dateOnly}T00:00:00Z`)
   .toLocaleDateString("es-AR", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+};
 
 const buildMembershipConfirmationEmail = ({ userEmail, userName, plan, startDate, expirationDate }) => {
   const planName = escapeHtml(plan.plan_type);
@@ -80,7 +135,7 @@ const buildMembershipConfirmationEmail = ({ userEmail, userName, plan, startDate
   }).format(Number(plan.cost || 0));
 
   return {
-    from: process.env.EMAIL_USER,
+    from: process.env.GMAIL_SENDER,
     to: userEmail,
     subject: "✅ Confirmacion de tu membresia GymManager",
     html: `
@@ -107,20 +162,17 @@ const buildMembershipConfirmationEmail = ({ userEmail, userName, plan, startDate
 };
 
 const sendMembershipConfirmationEmail = async (details) => {
-  try {
-    await transporter.sendMail(buildMembershipConfirmationEmail(details));
-    console.log(`Confirmacion de membresia enviada a ${details.userEmail}`);
-    return true;
-  } catch (error) {
-    console.error("Error enviando la confirmacion de membresia:", error);
-    return false;
-  }
+  const result = await sendEmail(
+    buildMembershipConfirmationEmail(details),
+    "membership-confirmation"
+  );
+  return result.success;
 };
 
 const formatClassTime = (value) => String(value || "").slice(0, 5);
 
 const buildClassCancellationEmail = ({ userEmail, userName, className, classDate, startTime, endTime }) => ({
-  from: process.env.EMAIL_USER,
+  from: process.env.GMAIL_SENDER,
   to: userEmail,
   subject: "⚠️ Tu reserva fue cancelada",
   html: `
@@ -140,13 +192,11 @@ const buildClassCancellationEmail = ({ userEmail, userName, className, classDate
 });
 
 const sendClassCancellationEmail = async (details) => {
-  try {
-    await transporter.sendMail(buildClassCancellationEmail(details));
-    return true;
-  } catch (error) {
-    console.error("Error enviando el aviso de clase cancelada:", error);
-    return false;
-  }
+  const result = await sendEmail(
+    buildClassCancellationEmail(details),
+    "class-cancellation"
+  );
+  return result.success;
 };
 
 module.exports = {
@@ -155,5 +205,9 @@ module.exports = {
   sendMembershipExpirationEmail,
   buildMembershipConfirmationEmail,
   sendMembershipConfirmationEmail,
-  transporter
+  EMAIL_ERROR_CODES,
+  isEmailConfigured,
+  buildRawEmail,
+  createGmailClient,
+  createEmailSender,
 };

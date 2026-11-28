@@ -27,7 +27,7 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 | --- | --- |
 | `FRONTEND_URL`, `APP_URL`, `CORS_ORIGINS` | URL pública del sitio frontend. `CORS_ORIGINS` puede contener varios orígenes separados por coma. |
 | `BACKEND_PUBLIC_URL` | URL pública de la API; se usa para el webhook de Mercado Pago. |
-| `EMAIL_USER`, `EMAIL_PASSWORD` | Cuenta SMTP/Gmail para notificaciones y confirmación de plan. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GMAIL_SENDER` | Credenciales OAuth y cuenta Gmail autorizada para las notificaciones. |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Credenciales **sandbox** y secreto del webhook de Mercado Pago. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_TIMEOUT_MS` | Recomendaciones IA, exclusivamente del lado servidor. El modelo predeterminado es `gpt-6-luna` y el timeout es 10 s. |
 | `DEMO_ADMIN_USERNAME`, `DEMO_ADMIN_PASSWORD` | Cuenta administrativa privada para la demostración. |
@@ -38,6 +38,19 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 `VITE_API_URL` es la única variable del frontend y debe contener la URL pública
 de la API. No uses prefijos `VITE_` para secretos: Vite los incorpora en el
 bundle enviado al navegador.
+
+GymManager envía correos mediante la API HTTPS de Gmail, compatible con Render
+Free. Creá un cliente OAuth en Google Cloud con el permiso `gmail.send`,
+autorizá la cuenta remitente una vez y cargá sus credenciales y refresh token
+sólo desde el dashboard de Render. `GMAIL_SENDER` debe ser la dirección Gmail
+autorizada. No copies claves o tokens en archivos, logs, respuestas HTTP o
+evidencia de pruebas.
+Si la aplicación OAuth permanece en modo **Testing**, Google hace vencer el
+refresh token a los siete días. Antes de ese plazo, renovalo con el flujo OAuth
+o completá la publicación/verificación que corresponda antes de usarla de
+forma permanente.
+`APP_URL` debe ser la URL pública del frontend para que los enlaces de los
+recordatorios lleven al sitio publicado.
 
 #### Recomendaciones IA en Render
 

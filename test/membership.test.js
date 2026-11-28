@@ -59,6 +59,19 @@ test("el email de confirmacion incluye los datos de la membresia", () => {
   assert.match(email.html, /Ana &lt;Socio&gt;/);
 });
 
+test("el email de confirmacion formatea fechas devueltas por PostgreSQL", () => {
+  const email = buildMembershipConfirmationEmail({
+    userEmail: "ana@example.com",
+    userName: "Ana",
+    plan,
+    startDate: new Date("2026-01-25T00:00:00.000Z"),
+    expirationDate: new Date("2026-02-25T00:00:00.000Z"),
+  });
+
+  assert.doesNotMatch(email.html, /Invalid Date/);
+  assert.match(email.html, /25 de febrero de 2026/);
+});
+
 function paymentDependencies({ status = "approved", processedAt = null } = {}) {
   const queries = [];
   const client = {

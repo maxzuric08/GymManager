@@ -20,10 +20,10 @@
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "googleapis": "^190.0.0",
     "jsonwebtoken": "^9.0.3",
     "mercadopago": "^3.1.0",
     "node-cron": "^4.2.1",
-    "nodemailer": "^8.0.8",
     "openai": "^7.64.0",
     "pg": "^8.20.0"
   }
