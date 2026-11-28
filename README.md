@@ -214,3 +214,35 @@ Cada plan define reglas estructuradas que el backend valida al crearlo o editarl
 Si se baja el límite de un plan que ya tienen socios, no se les cancelan las reservas existentes: el nuevo límite solo impide reservar más hasta volver a quedar por debajo.
 
 Cuando una reserva se bloquea por el límite, el socio ve cuál es su plan, cuál es el límite y cuántas reservas activas ya tiene.
+
+## Pruebas automáticas
+
+```bash
+npm ci
+npm test
+```
+
+No hace falta PostgreSQL, `.env` ni credenciales. La suite usa mocks y se ejecuta igual en tu máquina y en el CI (GitHub Actions corre este mismo comando en cada PR).
+
+**Nunca toca datos ni servicios reales.** `npm test` carga antes de cada archivo `test-support/forbid-external-io.js`, que:
+
+- bloquea toda conexión de red y `fetch` (base de datos, Gmail, OpenAI, Mercado Pago), de modo que un test que olvide mockear algo falla en lugar de conectarse;
+- vacía las variables de conexión y de integraciones, aunque haya un `.env` local con valores reales.
+
+Por eso conviene ejecutar la suite siempre con `npm test` y no con `node --test` directo.
+
+Para correr un solo archivo: `npm test -- test/plans.test.js`.
+
+### Qué cubre
+
+| Regla crítica | Archivo |
+| --- | --- |
+| Vencimientos de membresía sin avisos duplicados (reclamo idempotente, fallos registrados, cron sin solapamiento) | `test/notifications.test.js` |
+| Asignación de plan y cálculo de vencimiento; pago aprobado confirma una sola vez | `test/membership.test.js` |
+| Límite de reservas del plan (bloqueo, dentro del límite, sin límite) y validación de planes | `test/plans.test.js` |
+| Baja de instructores (bloqueo por clases pendientes, instructor inactivo no asignable) | `test/instructors.test.js` |
+| Cancelación de clases: reservas canceladas en una transacción, aviso a cada socio, rollback ante error | `test/classes.test.js` |
+| Clases recurrentes, login con contraseñas hasheadas, recomendaciones IA, healthcheck | `test/recurring-classes.test.js`, `test/auth.test.js`, `test/recommendations.test.js`, `test/health.test.js` |
+| La propia garantía de aislamiento (sin red ni credenciales reales) | `test/no-external-io.test.js` |
+
+La simulación de vencimientos (`src/testMembershipExpiration.js`) es solo de lectura (dry-run), pero consulta la base configurada en `.env`: no forma parte de la suite.
