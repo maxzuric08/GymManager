@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import MembershipPanel from "../components/user/MembershipPanel";
 import RecommendationsPanel from "../components/user/RecommendationsPanel";
 import Modal from "../components/Modal";
+import EmptyState from "../components/EmptyState";
+import MemberSummary from "../components/user/MemberSummary";
 import {
   getPlansRequest,
   logoutRequest,
@@ -35,6 +37,8 @@ export default function UserDashboard() {
   const [medicalFile, setMedicalFile] = useState(null);
   const [uploadingMedicalCertificate, setUploadingMedicalCertificate] = useState(false);
   const [myPayments, setMyPayments] = useState([]);
+  const [membership, setMembership] = useState(null);
+  const [loadingData, setLoadingData] = useState(true);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -75,6 +79,14 @@ export default function UserDashboard() {
       setMyBookings(bookingsData);
       setError("");
 
+      // La membresía alimenta el resumen; si falla, el resto del panel sigue funcionando.
+      try {
+        const paymentsData = await getMyPaymentsRequest();
+        setMembership(paymentsData.membership || null);
+      } catch (membershipErr) {
+        console.error("Error fetching membership:", membershipErr);
+      }
+
       // Fetch medical certificate separately so it doesn't break other data
       try {
         const certificateData = await getMyMedicalCertificateRequest();
@@ -86,6 +98,8 @@ export default function UserDashboard() {
     } catch (err) {
       console.error("Error in fetchData:", err);
       setError("Error al cargar los datos del sistema.");
+    } finally {
+      setLoadingData(false);
     }
   };
 
@@ -208,17 +222,26 @@ export default function UserDashboard() {
   };
 
 
-  const handleMembershipUpdated = useCallback((membership) => {
+  const handleMembershipUpdated = useCallback((updatedMembership) => {
     setCurrentUser((previousUser) => {
       const updatedUser = {
         ...previousUser,
-        plan_id: membership.plan_id,
-        plan_expiration_date: membership.plan_expiration_date,
+        plan_id: updatedMembership.plan_id,
+        plan_expiration_date: updatedMembership.plan_expiration_date,
       };
       localStorage.setItem("user", JSON.stringify(updatedUser));
       return updatedUser;
     });
   }, []);
+  const goTo = (target) => {
+    clearMessages();
+    if (target === "schedule") {
+      document.getElementById("cartelera")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    setActiveTab(target);
+  };
+
   const formatDate = (dateString) =>
       new Date(dateString).toLocaleDateString("es-AR", {
         weekday: "long",
@@ -250,7 +273,7 @@ export default function UserDashboard() {
           </div>
 
           <button onClick={handleLogout} style={styles.logoutBtn}>
-            Cerrar sesion
+            Cerrar sesión
           </button>
         </div>
 
@@ -282,7 +305,7 @@ export default function UserDashboard() {
               }}
               style={activeTab === "membership" ? styles.activeTab : styles.tab}
           >
-            Mi Membresia
+            Mi Membresía
           </button>
 
           <button
@@ -294,7 +317,7 @@ export default function UserDashboard() {
                 activeTab === "medical-certificate" ? styles.activeTab : styles.tab
               }
           >
-            Apto Medico
+            Apto Médico
           </button>
 
           <button
@@ -328,11 +351,32 @@ export default function UserDashboard() {
 
         {activeTab === "classes" && (
             <div>
+              {loadingData ? (
+                  <p style={{ color: "#64748b" }} role="status">Cargando tu panel...</p>
+              ) : (
+                  <MemberSummary
+                      membership={membership}
+                      currentUser={currentUser}
+                      plans={plans}
+                      bookings={myBookings}
+                      certificate={medicalCertificate}
+                      onNavigate={goTo}
+                  />
+              )}
+
               <h2>Mis Reservas Confirmadas</h2>
 
               <div style={styles.grid}>
-                {myBookings.length === 0 ? (
-                    <p style={{ color: "#64748b" }}>No tenes reservas activas.</p>
+                {!loadingData && myBookings.length === 0 ? (
+                    <EmptyState
+                        icon="📅"
+                        title="Todavía no tenés reservas"
+                        description={currentUser.plan_id
+                          ? "Elegí una clase de la cartelera y reservá tu lugar. Acá vas a ver tus próximas clases."
+                          : "Para reservar clases primero necesitás un plan activo. Cuando lo tengas, tus próximas clases aparecen acá."}
+                        actionLabel={currentUser.plan_id ? "Ver cartelera" : "Ver planes"}
+                        onAction={() => goTo(currentUser.plan_id ? "schedule" : "membership")}
+                    />
                 ) : (
                     myBookings.map((booking) => (
                         <div
@@ -364,9 +408,18 @@ export default function UserDashboard() {
                 )}
               </div>
 
-              <h2 style={{ marginTop: "2rem" }}>Cartelera de Clases Disponibles</h2>
+              <h2 id="cartelera" style={{ marginTop: "2rem", scrollMarginTop: "1rem" }}>Cartelera de Clases Disponibles</h2>
 
               <div style={styles.grid}>
+                {!loadingData && classes.length === 0 && (
+                    <EmptyState
+                        icon="🗓️"
+                        title="No hay clases disponibles por ahora"
+                        description="Cuando el gimnasio publique nuevas clases las vas a ver acá. Mientras tanto, podés pedirle una sugerencia al asistente."
+                        actionLabel="Pedir una recomendación"
+                        onAction={() => goTo("recommendations")}
+                    />
+                )}
                 {classes.map((cls) => {
                   const isBooked = myBookings.some(
                       (booking) => booking.class_id === cls.class_id
@@ -385,6 +438,9 @@ export default function UserDashboard() {
                         <p>
                           {cls.start_time.slice(0, 5)} a {cls.end_time.slice(0, 5)}
                         </p>
+                        {cls.capacity ? (
+                          <p style={{ color: "#64748b", fontSize: "0.9rem" }}>Cupo: {cls.capacity} personas</p>
+                        ) : null}
 
                         <button
                             onClick={() => handleBookClass(cls.class_id)}
@@ -458,9 +514,12 @@ export default function UserDashboard() {
                       </button>
                     </>
                 ) : (
-                    <p style={{ color: "#64748b" }}>
-                      Todavia no subiste ningun apto medico.
-                    </p>
+                    <EmptyState
+                        icon="🩺"
+                        title="Todavía no subiste tu apto médico"
+                        description="Es un requisito para reservar clases. Subí una foto o un PDF desde el formulario de abajo; lo revisamos y te avisamos cuando esté aprobado."
+                        compact
+                    />
                 )}
               </div>
 
@@ -524,9 +583,13 @@ export default function UserDashboard() {
           <div>
             <h2 style={{ marginBottom: "1.5rem" }}>Mis Pagos</h2>
             {myPayments.length === 0 ? (
-              <div style={styles.card}>
-                <p style={{ color: "#64748b", margin: 0 }}>No tenés pagos registrados aún.</p>
-              </div>
+              <EmptyState
+                  icon="🧾"
+                  title="Todavía no tenés pagos registrados"
+                  description="Cuando pagues un plan, el comprobante y su estado aparecen acá."
+                  actionLabel="Ver planes"
+                  onAction={() => goTo("membership")}
+              />
             ) : (
               <div style={{ overflowX: "auto" }}>
                 <table style={styles.paymentsTable}>
@@ -594,6 +657,7 @@ const styles = {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: "12px",
     marginBottom: "2rem",
   },
   title: {
@@ -612,6 +676,7 @@ const styles = {
     borderRadius: "8px",
     cursor: "pointer",
     fontWeight: "bold",
+    whiteSpace: "nowrap",
   },
   tabs: {
     display: "flex",
@@ -619,9 +684,11 @@ const styles = {
     marginBottom: "1.5rem",
     borderBottom: "2px solid #e2e8f0",
     paddingBottom: "10px",
-    flexWrap: "wrap",
+    overflowX: "auto",
   },
   tab: {
+    flexShrink: 0,
+    whiteSpace: "nowrap",
     padding: "10px 20px",
     background: "transparent",
     border: "none",
@@ -631,6 +698,8 @@ const styles = {
     fontWeight: "bold",
   },
   activeTab: {
+    flexShrink: 0,
+    whiteSpace: "nowrap",
     padding: "10px 20px",
     background: "#2563eb",
     border: "none",

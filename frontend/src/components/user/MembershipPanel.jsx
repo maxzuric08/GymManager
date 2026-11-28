@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
+import EmptyState from "../EmptyState";
 import { createCheckoutRequest, getMyPaymentsRequest } from "../../services/api";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
@@ -92,7 +93,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
     }
   };
 
-  if (loading) return <p style={styles.muted}>Cargando membresia...</p>;
+  if (loading) return <p style={styles.muted} role="status">Cargando membresía...</p>;
 
   const membership = data?.membership;
   const days = daysUntilExpiry(membership?.plan_expiration_date);
@@ -123,14 +124,18 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
       <section style={styles.summary}>
         <div>
           <p style={styles.eyebrow}>Plan actual</p>
-          <h2 style={styles.heading}>{membership?.plan_type || "Sin membresia activa"}</h2>
-          <p style={styles.muted}>Vigencia: {formatDate(membership?.plan_expiration_date)}</p>
+          <h2 style={styles.heading}>{membership?.plan_type || "Sin membresía activa"}</h2>
+          {hasActivePlan && <p style={styles.muted}>Vigencia: {formatDate(membership?.plan_expiration_date)}</p>}
           {hasActivePlan && <p style={styles.muted}>{describeLimit(membership.class_limit)}</p>}
           {hasActivePlan && days !== null && days <= 5 && days >= 0 && (
             <p style={styles.expiryWarning}>⚠ Vence en {days === 0 ? "hoy" : `${days} día${days === 1 ? "" : "s"}`} — podés renovar ahora</p>
           )}
         </div>
-        <p style={styles.notice}>Los planes se pagan una vez. Cuando venza, podés renovarlo manualmente.</p>
+        <p style={styles.notice}>
+          {hasActivePlan
+            ? "Los planes se pagan una vez. Cuando venza, podés renovarlo manualmente."
+            : "Todavía no tenés un plan. Elegí uno de abajo y pagalo con Mercado Pago: la membresía se activa apenas se confirma el pago."}
+        </p>
       </section>
 
       {hasPendingPayment && (
@@ -141,6 +146,13 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
 
       <h2 style={styles.sectionTitle}>Planes disponibles</h2>
       <div style={styles.grid}>
+        {plans.length === 0 && (
+          <EmptyState
+            icon="🏷️"
+            title="No hay planes disponibles por ahora"
+            description="El gimnasio todavía no publicó planes. Volvé a revisar más tarde o consultá en recepción."
+          />
+        )}
         {plans.map((plan) => {
           const isCurrent = Number(membership?.plan_id || currentUser.plan_id) === Number(plan.plan_id);
           return (
