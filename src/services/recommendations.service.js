@@ -4,15 +4,27 @@ const pool = require("../db");
 const ARGENTINA_SQL_DATE = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::date";
 const ARGENTINA_SQL_TIME = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::time";
 const MAX_CATALOG_CLASSES = 100;
+const DEFAULT_OPENAI_TIMEOUT_MS = 10_000;
 const NO_RESULTS_MESSAGE = "No encontré clases con cupos disponibles que coincidan con tu consulta por ahora. Podés revisar la cartelera más tarde o probar con otro horario u objetivo.";
 const DISCLAIMER = "Esta sugerencia es orientativa y se basa en la oferta disponible del gimnasio.";
 
 class RecommendationProviderError extends Error {
-  constructor(message = "No pudimos generar una recomendación en este momento. Intentá nuevamente más tarde.") {
-    super(message);
+  constructor(reason = "unavailable") {
+    const messages = {
+      configuration: "Las recomendaciones no están configuradas en este momento. Consultá nuevamente más tarde.",
+      timeout: "La consulta demoró más de lo esperado. Intentá nuevamente más tarde.",
+      unavailable: "No pudimos generar una recomendación en este momento. Intentá nuevamente más tarde.",
+    };
+
+    super(messages[reason] || messages.unavailable);
     this.name = "RecommendationProviderError";
     this.status = 503;
   }
+}
+
+function getOpenAITimeoutMs(value = process.env.OPENAI_TIMEOUT_MS) {
+  const timeout = Number(value);
+  return Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_OPENAI_TIMEOUT_MS;
 }
 
 async function getAvailableFutureClasses(db = pool) {
@@ -76,10 +88,13 @@ function buildCatalogContext(classes) {
 
 function getOpenAIClient() {
   if (!process.env.OPENAI_API_KEY) {
-    throw new RecommendationProviderError("Las recomendaciones no están configuradas en este momento. Consultá nuevamente más tarde.");
+    throw new RecommendationProviderError("configuration");
   }
 
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  return new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+    timeout: getOpenAITimeoutMs(),
+  });
 }
 
 function getStructuredResponseFormat() {
@@ -180,7 +195,10 @@ async function getRecommendations({ message, db = pool, client, model = process.
     });
   } catch (error) {
     console.error("Recommendation provider request failed");
-    throw new RecommendationProviderError();
+    const isTimeout = error?.name === "APIConnectionTimeoutError"
+      || error?.name === "AbortError"
+      || error?.code === "ETIMEDOUT";
+    throw new RecommendationProviderError(isTimeout ? "timeout" : "unavailable");
   }
 
   const candidatesById = new Map(availableClasses.map((gymClass) => [Number(gymClass.class_id), gymClass]));
@@ -198,12 +216,14 @@ async function getRecommendations({ message, db = pool, client, model = process.
 
 module.exports = {
   DISCLAIMER,
+  DEFAULT_OPENAI_TIMEOUT_MS,
   MAX_CATALOG_CLASSES,
   NO_RESULTS_MESSAGE,
   RecommendationProviderError,
   buildCatalogContext,
   getAvailableFutureClasses,
   getOpenAIClient,
+  getOpenAITimeoutMs,
   getRecommendations,
   parseProviderRecommendations,
 };

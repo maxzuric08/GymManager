@@ -37,6 +37,8 @@ services:
         sync: false
       - key: OPENAI_MODEL
         value: gpt-6-luna
+      - key: OPENAI_TIMEOUT_MS
+        value: "10000"
       - key: DEMO_ADMIN_USERNAME
         sync: false
       - key: DEMO_ADMIN_PASSWORD
