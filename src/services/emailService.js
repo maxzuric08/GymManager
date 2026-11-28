@@ -108,8 +108,14 @@ const escapeHtml = (value) => String(value ?? "")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#039;");
 
-const formatDate = (date) => new Date(`${String(date).slice(0, 10)}T00:00:00Z`)
+const formatDate = (date) => {
+  const dateOnly = date instanceof Date
+    ? date.toISOString().slice(0, 10)
+    : String(date).slice(0, 10);
+
+  return new Date(`${dateOnly}T00:00:00Z`)
   .toLocaleDateString("es-AR", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+};
 
 const buildMembershipConfirmationEmail = ({ userEmail, userName, plan, startDate, expirationDate }) => {
   const planName = escapeHtml(plan.plan_type);
