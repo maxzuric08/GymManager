@@ -2,11 +2,14 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 const {
+  DEFAULT_OPENAI_TIMEOUT_MS,
   NO_RESULTS_MESSAGE,
   MAX_CATALOG_CLASSES,
   RecommendationProviderError,
   getAvailableFutureClasses,
+  getOpenAIClient,
   getRecommendations,
+  getOpenAITimeoutMs,
 } = require("../src/services/recommendations.service");
 const { createRecommendationHandler } = require("../src/controllers/recommendations.controllers");
 const { createRecommendationsRateLimiter } = require("../src/middleware/recommendationsRateLimit.middleware");
@@ -116,13 +119,37 @@ test("no invoca al proveedor cuando no hay clases elegibles", async () => {
   assert.deepEqual(result.recommendations, []);
 });
 
-test("un fallo o una respuesta inválida del proveedor se traduce a un error seguro", async () => {
+test("un fallo, timeout o respuesta inválida del proveedor se traduce a un error seguro", async () => {
   const db = databaseWith([availableClass]);
   const unavailableProvider = { responses: { async create() { throw new Error("credential leaked"); } } };
 
   await assert.rejects(
     getRecommendations({ message: "Quiero cardio", db, client: unavailableProvider }),
-    RecommendationProviderError,
+    (error) => {
+      assert(error instanceof RecommendationProviderError);
+      assert.equal(error.status, 503);
+      assert.doesNotMatch(error.message, /credential leaked/i);
+      return true;
+    },
+  );
+
+  const timeoutProvider = {
+    responses: {
+      async create() {
+        const error = new Error("request timed out with secret");
+        error.name = "APIConnectionTimeoutError";
+        throw error;
+      },
+    },
+  };
+  await assert.rejects(
+    getRecommendations({ message: "Quiero cardio", db, client: timeoutProvider }),
+    (error) => {
+      assert(error instanceof RecommendationProviderError);
+      assert.match(error.message, /demoró más de lo esperado/i);
+      assert.doesNotMatch(error.message, /secret/i);
+      return true;
+    },
   );
 
   await assert.rejects(
@@ -131,9 +158,35 @@ test("un fallo o una respuesta inválida del proveedor se traduce a un error seg
   );
 });
 
+test("la configuración del cliente exige clave y usa un timeout seguro", () => {
+  const originalKey = process.env.OPENAI_API_KEY;
+  const originalTimeout = process.env.OPENAI_TIMEOUT_MS;
+  delete process.env.OPENAI_API_KEY;
+  process.env.OPENAI_TIMEOUT_MS = "invalido";
+
+  try {
+    assert.equal(getOpenAITimeoutMs(), DEFAULT_OPENAI_TIMEOUT_MS);
+    assert.throws(
+      () => getOpenAIClient(),
+      (error) => error instanceof RecommendationProviderError
+        && error.status === 503
+        && /no están configuradas/i.test(error.message),
+    );
+
+    process.env.OPENAI_API_KEY = "test-key";
+    process.env.OPENAI_TIMEOUT_MS = "12345";
+    assert.equal(getOpenAIClient().timeout, 12345);
+  } finally {
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = originalKey;
+    if (originalTimeout === undefined) delete process.env.OPENAI_TIMEOUT_MS;
+    else process.env.OPENAI_TIMEOUT_MS = originalTimeout;
+  }
+});
+
 test("el endpoint valida la consulta y devuelve el error entendible del proveedor", async () => {
   const handler = createRecommendationHandler({
-    recommend: async () => { throw new RecommendationProviderError("Servicio de recomendaciones no disponible."); },
+    recommend: async () => { throw new RecommendationProviderError("timeout"); },
   });
   const invalidResponse = createResponse();
   await handler({ body: { message: " " } }, invalidResponse);
@@ -142,7 +195,7 @@ test("el endpoint valida la consulta y devuelve el error entendible del proveedo
   const providerResponse = createResponse();
   await handler({ body: { message: "Busco yoga" } }, providerResponse);
   assert.equal(providerResponse.statusCode, 503);
-  assert.equal(providerResponse.body.error, "Servicio de recomendaciones no disponible.");
+  assert.match(providerResponse.body.error, /demoró más de lo esperado/i);
 });
 
 test("limita las consultas de recomendaciones por socio", () => {

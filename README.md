@@ -29,7 +29,7 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 | `BACKEND_PUBLIC_URL` | URL pública de la API; se usa para el webhook de Mercado Pago. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GMAIL_SENDER` | Credenciales OAuth y cuenta Gmail autorizada para las notificaciones. |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Credenciales **sandbox** y secreto del webhook de Mercado Pago. |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Recomendaciones IA, exclusivamente del lado servidor. |
+| `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_TIMEOUT_MS` | Recomendaciones IA, exclusivamente del lado servidor. El modelo predeterminado es `gpt-6-luna` y el timeout es 10 s. |
 | `DEMO_ADMIN_USERNAME`, `DEMO_ADMIN_PASSWORD` | Cuenta administrativa privada para la demostración. |
 | `DEMO_USER_USERNAME`, `DEMO_USER_PASSWORD`, `DEMO_USER_EMAIL`, `DEMO_USER_DNI` | Socio privado sin membresía, destinado al checkout sandbox. |
 | `DEMO_MEMBER_USERNAME`, `DEMO_MEMBER_PASSWORD`, `DEMO_MEMBER_EMAIL`, `DEMO_MEMBER_DNI` | Socio privado con plan activo y una reserva para mostrar el dashboard poblado. |
@@ -51,6 +51,15 @@ o completá la publicación/verificación que corresponda antes de usarla de
 forma permanente.
 `APP_URL` debe ser la URL pública del frontend para que los enlaces de los
 recordatorios lleven al sitio publicado.
+
+#### Recomendaciones IA en Render
+
+Después de crear la API, en **Environment** configurá `OPENAI_API_KEY` como
+secreto. Conservá `OPENAI_MODEL=gpt-6-luna` y `OPENAI_TIMEOUT_MS=10000`, o
+ajustá esos dos valores de backend según la política de costo y latencia del
+gimnasio. Guardá los cambios y ejecutá un deploy manual de la API. No cargues
+la clave en el Static Site, en `VITE_API_URL`, en el repositorio ni en capturas
+de evidencia.
 
 ### Crear y publicar
 
@@ -80,8 +89,12 @@ se repuebla durante un rollback.
 - Reservar y cancelar una instancia de la serie recurrente.
 - Como socio, seleccionar un plan, completar checkout sandbox y confirmar
   webhook, membresía y correo de confirmación con vencimiento.
-- Enviar una consulta de recomendaciones IA y confirmar que la clave no aparece
-  en el navegador ni en la respuesta.
+- Como socio, consultar una preferencia que coincida con una clase activa y
+  futura con cupos; confirmar que el panel devuelve hasta tres opciones de la
+  cartelera publicada.
+- Guardar una captura del resultado y registrar solamente los nombres de las
+  variables configuradas, el modelo y el timeout. Confirmar que la clave no
+  aparece en el navegador, la respuesta HTTP, los logs ni la evidencia.
 
 ## Entorno local con Docker
 
@@ -103,7 +116,7 @@ El backend y PostgreSQL se pueden ejecutar sin instalar PostgreSQL localmente. E
    Copy-Item .env.example .env
    ```
 
-2. Reemplazá `POSTGRES_PASSWORD` y `JWT_SECRET` por valores locales propios. Completá las variables de correo, Mercado Pago u OpenAI únicamente si vas a usar esas integraciones. Para las recomendaciones, configurá `OPENAI_API_KEY` y opcionalmente `OPENAI_MODEL` (por defecto, `gpt-6-luna`).
+2. Reemplazá `POSTGRES_PASSWORD` y `JWT_SECRET` por valores locales propios. Completá las variables de correo, Mercado Pago u OpenAI únicamente si vas a usar esas integraciones. Para las recomendaciones, configurá `OPENAI_API_KEY`, y opcionalmente `OPENAI_MODEL` (por defecto, `gpt-6-luna`) y `OPENAI_TIMEOUT_MS` (por defecto, `10000`).
 
 El archivo `.env` está ignorado por Git. No subas secretos: solo se versiona `.env.example` con valores de ejemplo.
 
@@ -183,3 +196,21 @@ docker compose exec backend npm run db:hash-passwords
 ```
 
 El comando es idempotente: saltea las que ya están hasheadas. Además, el login convierte automáticamente a hash cualquier contraseña en texto plano que quede, la primera vez que esa persona inicia sesión.
+
+### Reglas de los planes
+
+Cada plan define reglas estructuradas que el backend valida al crearlo o editarlo y aplica al reservar:
+
+| Regla | Valores válidos | Significado |
+| --- | --- | --- |
+| Nombre | 1 a 50 caracteres, único entre planes activos | Cómo se muestra a los socios |
+| Costo | Número entre 0 y 99.999.999,99 | Precio total en pesos |
+| Duración y unidad | Entero mayor a 0 en días (hasta 3650), semanas (520) o meses (120) | Define el vencimiento; el texto de duración se genera solo |
+| Límite de reservas | Entero mayor o igual a 1, o vacío | Máximo de reservas futuras activas a la vez |
+| Beneficios | Texto opcional de hasta 500 caracteres | Se muestra al socio y en el mail de confirmación |
+
+**Límite vacío = sin límite.** El socio puede tener cualquier cantidad de reservas futuras activas. El valor 0 no se admite. Cancelar una reserva libera un lugar del límite.
+
+Si se baja el límite de un plan que ya tienen socios, no se les cancelan las reservas existentes: el nuevo límite solo impide reservar más hasta volver a quedar por debajo.
+
+Cuando una reserva se bloquea por el límite, el socio ve cuál es su plan, cuál es el límite y cuántas reservas activas ya tiene.
