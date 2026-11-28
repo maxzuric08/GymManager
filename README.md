@@ -39,6 +39,13 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 de la API. No uses prefijos `VITE_` para secretos: Vite los incorpora en el
 bundle enviado al navegador.
 
+Para Gmail, usá una cuenta dedicada con verificación en dos pasos y generá una
+contraseña de aplicación. Cargá solamente esa contraseña en `EMAIL_PASSWORD`
+desde el dashboard de Render; no uses la contraseña principal de la cuenta ni
+copies credenciales en archivos, logs, respuestas HTTP o evidencia de pruebas.
+`APP_URL` debe ser la URL pública del frontend para que los enlaces de los
+recordatorios lleven al sitio publicado.
+
 ### Crear y publicar
 
 1. En Render, creá un Blueprint desde este repositorio y elegí la rama `dev`

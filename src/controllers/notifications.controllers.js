@@ -1,8 +1,29 @@
 const pool = require("../db");
-const { sendMembershipExpirationEmail } = require("../services/emailService");
+const {
+  sendMembershipExpirationEmail,
+  EMAIL_ERROR_CODES,
+} = require("../services/emailService");
 const { getArgentinaDate } = require("../utils/argentinaTime");
 
 const MEMBERSHIP_EXPIRATION_NOTIFICATION = "membership_expiration";
+const EMAIL_DELIVERY_FAILED_MESSAGE = "No se pudo enviar el correo.";
+const SMTP_NOT_CONFIGURED_MESSAGE = "El servicio de correo no está configurado.";
+const NOTIFICATION_RUN_FAILED_MESSAGE = "No se pudieron procesar las notificaciones de membresía.";
+
+const getSafeEmailErrorMessage = (code) => code === EMAIL_ERROR_CODES.NOT_CONFIGURED
+  ? SMTP_NOT_CONFIGURED_MESSAGE
+  : EMAIL_DELIVERY_FAILED_MESSAGE;
+
+const sanitizeNotificationRun = (run) => ({
+  ...run,
+  error_message: run.error_message ? NOTIFICATION_RUN_FAILED_MESSAGE : null,
+  failures: Array.isArray(run.failures)
+    ? run.failures.map((failure) => ({
+      ...failure,
+      error: EMAIL_DELIVERY_FAILED_MESSAGE,
+    }))
+    : run.failures,
+});
 
 const getTomorrowArgentinaDate = (now = new Date()) => {
   const [year, month, day] = getArgentinaDate(now).split("-").map(Number);
@@ -86,11 +107,11 @@ const runMembershipExpirationNotifications = async ({
       let emailResult;
       try {
         emailResult = await sendEmail(user.email, user.first_name || user.user_id, user.plan_type, user.plan_expiration_date);
-      } catch (error) {
-        emailResult = { success: false, error: error.message };
+      } catch {
+        emailResult = { success: false, error: EMAIL_ERROR_CODES.SEND_FAILED };
       }
 
-      if (emailResult.success) {
+      if (emailResult?.success === true) {
         sent++;
         await db.query(
           `UPDATE membership_notification_deliveries
@@ -104,23 +125,39 @@ const runMembershipExpirationNotifications = async ({
           `UPDATE membership_notification_deliveries
               SET delivery_status = 'failed', error_message = $2, completed_at = CURRENT_TIMESTAMP
             WHERE membership_notification_delivery_id = $1`,
-          [deliveryId, emailResult.error || "No se pudo enviar el email"]
+          [deliveryId, getSafeEmailErrorMessage(emailResult?.error)]
         );
       }
     }
 
     await updateRun(db, runId, { status: "completed", processed, sent, failed, skipped });
     return { success: true, runId, expirationDate, processed, sent, failed, skipped };
-  } catch (error) {
-    console.error("❌ Error enviando notificaciones de membresía:", error);
+  } catch {
+    console.error("[notifications] membership-expiration run failed");
     if (runId) {
       try {
-        await updateRun(db, runId, { status: "failed", processed, sent, failed, skipped, error: error.message });
-      } catch (updateError) {
-        console.error("❌ Error registrando el fallo de la ejecución:", updateError);
+        await updateRun(db, runId, {
+          status: "failed",
+          processed,
+          sent,
+          failed,
+          skipped,
+          error: NOTIFICATION_RUN_FAILED_MESSAGE,
+        });
+      } catch {
+        console.error("[notifications] unable to record membership-expiration run failure");
       }
     }
-    return { success: false, runId, expirationDate, processed, sent, failed, skipped, error: error.message };
+    return {
+      success: false,
+      runId,
+      expirationDate,
+      processed,
+      sent,
+      failed,
+      skipped,
+      error: NOTIFICATION_RUN_FAILED_MESSAGE,
+    };
   }
 };
 
@@ -156,9 +193,9 @@ const listMembershipExpirationNotificationRuns = async (req, res, db) => {
         LIMIT $2`,
       [MEMBERSHIP_EXPIRATION_NOTIFICATION, limit]
     );
-    return res.json({ runs: result.rows });
-  } catch (error) {
-    console.error("❌ Error obteniendo ejecuciones de notificaciones:", error);
+    return res.json({ runs: result.rows.map(sanitizeNotificationRun) });
+  } catch {
+    console.error("[notifications] unable to list membership-expiration runs");
     return res.status(500).json({ error: "Error al obtener las ejecuciones de notificaciones" });
   }
 };
@@ -170,6 +207,9 @@ const getMembershipExpirationNotificationRuns = (req, res) =>
 
 module.exports = {
   MEMBERSHIP_EXPIRATION_NOTIFICATION,
+  EMAIL_DELIVERY_FAILED_MESSAGE,
+  SMTP_NOT_CONFIGURED_MESSAGE,
+  NOTIFICATION_RUN_FAILED_MESSAGE,
   getTomorrowArgentinaDate,
   getEligibleMemberships,
   runMembershipExpirationNotifications,

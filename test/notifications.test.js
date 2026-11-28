@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const {
+  EMAIL_DELIVERY_FAILED_MESSAGE,
   getTomorrowArgentinaDate,
   getMembershipExpirationNotificationRuns,
   listMembershipExpirationNotificationRuns,
@@ -103,12 +104,12 @@ test("registra un fallo de correo y no lo reporta como enviado", async () => {
   const result = await runMembershipExpirationNotifications({
     db,
     now: new Date("2026-11-15T12:00:00Z"),
-    sendEmail: async () => ({ success: false, error: "SMTP no disponible" }),
+    sendEmail: async () => ({ success: false, error: "provider-detail-should-not-leak" }),
   });
 
   assert.deepEqual({ sent: result.sent, failed: result.failed, skipped: result.skipped }, { sent: 0, failed: 1, skipped: 0 });
   assert.match(db.calls[3].sql, /delivery_status = 'failed'/);
-  assert.deepEqual(db.calls[3].params, [22, "SMTP no disponible"]);
+  assert.deepEqual(db.calls[3].params, [22, EMAIL_DELIVERY_FAILED_MESSAGE]);
 });
 
 test("registra el cron cada 15 minutos en horario de Argentina sin solapamiento", () => {
@@ -124,12 +125,18 @@ test("registra el cron cada 15 minutos en horario de Argentina sin solapamiento"
 });
 
 test("el endpoint administrativo devuelve las ejecuciones almacenadas", async () => {
-  const db = createQueuedDb([{ rows: [{ notification_run_id: 4, failures: [] }] }]);
+  const db = createQueuedDb([{ rows: [{ notification_run_id: 4, failures: [{ error: "provider-detail-should-not-leak" }] }] }]);
   const response = { body: null, json(value) { this.body = value; return value; }, status() { return this; } };
 
   await listMembershipExpirationNotificationRuns({ query: {} }, response, db);
 
-  assert.deepEqual(response.body, { runs: [{ notification_run_id: 4, failures: [] }] });
+  assert.deepEqual(response.body, {
+    runs: [{
+      notification_run_id: 4,
+      failures: [{ error: EMAIL_DELIVERY_FAILED_MESSAGE }],
+      error_message: null,
+    }],
+  });
   assert.equal(db.calls[0].params[1], 20);
 });
 
@@ -146,5 +153,7 @@ test("el handler de la ruta usa la conexión aunque Express le pase next como te
     pool.query = originalQuery;
   }
 
-  assert.deepEqual(response.body, { runs: [{ notification_run_id: 9, failures: [] }] });
+  assert.deepEqual(response.body, {
+    runs: [{ notification_run_id: 9, failures: [], error_message: null }],
+  });
 });

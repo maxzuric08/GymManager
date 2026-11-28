@@ -70,8 +70,8 @@ async function notifyMembershipConfirmation({ user, plan, startDate }) {
     });
     if (!sent) console.error(`No se pudo enviar la confirmacion de membresia al usuario ${user.user_id}`);
     return sent;
-  } catch (error) {
-    console.error(`No se pudo enviar la confirmacion de membresia al usuario ${user.user_id}:`, error);
+  } catch {
+    console.error(`No se pudo enviar la confirmacion de membresia al usuario ${user.user_id}`);
     return false;
   }
 }
