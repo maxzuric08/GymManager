@@ -9,7 +9,8 @@
     "db:migrate": "node src/initDb.js",
     "db:bootstrap": "node src/dbBootstrap.js",
     "db:seed-demo": "node scripts/seed-production-demo.js",
-    "db:hash-passwords": "node scripts/hash-passwords.js"
+    "db:hash-passwords": "node scripts/hash-passwords.js",
+    "smoke": "node scripts/smoke.js"
   },
   "keywords": [],
   "author": "",
