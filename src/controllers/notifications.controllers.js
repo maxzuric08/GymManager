@@ -7,11 +7,11 @@ const { getArgentinaDate } = require("../utils/argentinaTime");
 
 const MEMBERSHIP_EXPIRATION_NOTIFICATION = "membership_expiration";
 const EMAIL_DELIVERY_FAILED_MESSAGE = "No se pudo enviar el correo.";
-const SMTP_NOT_CONFIGURED_MESSAGE = "El servicio de correo no está configurado.";
+const EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE = "El servicio de correo no está configurado.";
 const NOTIFICATION_RUN_FAILED_MESSAGE = "No se pudieron procesar las notificaciones de membresía.";
 
 const getSafeEmailErrorMessage = (code) => code === EMAIL_ERROR_CODES.NOT_CONFIGURED
-  ? SMTP_NOT_CONFIGURED_MESSAGE
+  ? EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE
   : EMAIL_DELIVERY_FAILED_MESSAGE;
 
 const sanitizeNotificationRun = (run) => ({
@@ -208,7 +208,7 @@ const getMembershipExpirationNotificationRuns = (req, res) =>
 module.exports = {
   MEMBERSHIP_EXPIRATION_NOTIFICATION,
   EMAIL_DELIVERY_FAILED_MESSAGE,
-  SMTP_NOT_CONFIGURED_MESSAGE,
+  EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE,
   NOTIFICATION_RUN_FAILED_MESSAGE,
   getTomorrowArgentinaDate,
   getEligibleMemberships,

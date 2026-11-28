@@ -1,46 +1,41 @@
-const nodemailer = require('nodemailer');
+const { Resend } = require("resend");
 
 const EMAIL_ERROR_CODES = Object.freeze({
-  NOT_CONFIGURED: "SMTP_NOT_CONFIGURED",
-  SEND_FAILED: "SMTP_SEND_FAILED",
-});
-
-// Configurar transporte de email
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD,
-  }
+  NOT_CONFIGURED: "EMAIL_PROVIDER_NOT_CONFIGURED",
+  SEND_FAILED: "EMAIL_PROVIDER_SEND_FAILED",
 });
 
 const isEmailConfigured = () => Boolean(
-  process.env.EMAIL_USER?.trim() && process.env.EMAIL_PASSWORD?.trim()
+  process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()
 );
 
 const logEmailFailure = (operation, code) => {
   console.error(`[email] ${operation} failed: ${code}`);
 };
 
-const sendEmail = async (mailOptions, operation) => {
-  if (!isEmailConfigured()) {
-    logEmailFailure(operation, EMAIL_ERROR_CODES.NOT_CONFIGURED);
-    return { success: false, error: EMAIL_ERROR_CODES.NOT_CONFIGURED };
-  }
+const createEmailSender = ({ createClient = (apiKey) => new Resend(apiKey) } = {}) =>
+  async (mailOptions, operation) => {
+    if (!isEmailConfigured()) {
+      logEmailFailure(operation, EMAIL_ERROR_CODES.NOT_CONFIGURED);
+      return { success: false, error: EMAIL_ERROR_CODES.NOT_CONFIGURED };
+    }
 
-  try {
-    await transporter.sendMail(mailOptions);
-    return { success: true };
-  } catch {
-    logEmailFailure(operation, EMAIL_ERROR_CODES.SEND_FAILED);
-    return { success: false, error: EMAIL_ERROR_CODES.SEND_FAILED };
-  }
-};
+    try {
+      const result = await createClient(process.env.RESEND_API_KEY).emails.send(mailOptions);
+      if (result?.error) throw new Error("Email provider rejected the request");
+      return { success: true };
+    } catch {
+      logEmailFailure(operation, EMAIL_ERROR_CODES.SEND_FAILED);
+      return { success: false, error: EMAIL_ERROR_CODES.SEND_FAILED };
+    }
+  };
+
+const sendEmail = createEmailSender();
 
 // Función para enviar email de vencimiento de membresía
 const sendMembershipExpirationEmail = async (userEmail, userName, planName, expirationDate) => {
   const mailOptions = {
-    from: process.env.EMAIL_USER,
+    from: process.env.EMAIL_FROM,
     to: userEmail,
     subject: '⏰ Tu membresía está próxima a vencer',
     html: `
@@ -101,7 +96,7 @@ const buildMembershipConfirmationEmail = ({ userEmail, userName, plan, startDate
   }).format(Number(plan.cost || 0));
 
   return {
-    from: process.env.EMAIL_USER,
+    from: process.env.EMAIL_FROM,
     to: userEmail,
     subject: "✅ Confirmacion de tu membresia GymManager",
     html: `
@@ -138,7 +133,7 @@ const sendMembershipConfirmationEmail = async (details) => {
 const formatClassTime = (value) => String(value || "").slice(0, 5);
 
 const buildClassCancellationEmail = ({ userEmail, userName, className, classDate, startTime, endTime }) => ({
-  from: process.env.EMAIL_USER,
+  from: process.env.EMAIL_FROM,
   to: userEmail,
   subject: "⚠️ Tu reserva fue cancelada",
   html: `
@@ -171,7 +166,7 @@ module.exports = {
   sendMembershipExpirationEmail,
   buildMembershipConfirmationEmail,
   sendMembershipConfirmationEmail,
-  transporter,
   EMAIL_ERROR_CODES,
   isEmailConfigured,
+  createEmailSender,
 };

@@ -27,7 +27,7 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 | --- | --- |
 | `FRONTEND_URL`, `APP_URL`, `CORS_ORIGINS` | URL pública del sitio frontend. `CORS_ORIGINS` puede contener varios orígenes separados por coma. |
 | `BACKEND_PUBLIC_URL` | URL pública de la API; se usa para el webhook de Mercado Pago. |
-| `EMAIL_USER`, `EMAIL_PASSWORD` | Cuenta SMTP/Gmail para notificaciones y confirmación de plan. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Clave de envío de Resend y remitente verificado para las notificaciones. |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Credenciales **sandbox** y secreto del webhook de Mercado Pago. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Recomendaciones IA, exclusivamente del lado servidor. |
 | `DEMO_ADMIN_USERNAME`, `DEMO_ADMIN_PASSWORD` | Cuenta administrativa privada para la demostración. |
@@ -39,10 +39,12 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 de la API. No uses prefijos `VITE_` para secretos: Vite los incorpora en el
 bundle enviado al navegador.
 
-Para Gmail, usá una cuenta dedicada con verificación en dos pasos y generá una
-contraseña de aplicación. Cargá solamente esa contraseña en `EMAIL_PASSWORD`
-desde el dashboard de Render; no uses la contraseña principal de la cuenta ni
-copies credenciales en archivos, logs, respuestas HTTP o evidencia de pruebas.
+GymManager envía correos mediante la API HTTPS de Resend, compatible con Render
+Free. Creá una API key con permiso exclusivo de envío y cargala sólo como
+`RESEND_API_KEY` desde el dashboard de Render. Configurá `EMAIL_FROM` con un
+remitente verificado en Resend; para correos reales usá un dominio propio
+verificado. No copies claves en archivos, logs, respuestas HTTP o evidencia de
+pruebas.
 `APP_URL` debe ser la URL pública del frontend para que los enlaces de los
 recordatorios lleven al sitio publicado.
 
