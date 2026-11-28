@@ -25,10 +25,17 @@ const createGmailClient = () => {
   return google.gmail({ version: "v1", auth: oauthClient });
 };
 
+const encodeEmailHeader = (value) => {
+  const headerValue = String(value ?? "");
+  return /[^\x20-\x7E]/.test(headerValue)
+    ? `=?UTF-8?B?${Buffer.from(headerValue, "utf8").toString("base64")}?=`
+    : headerValue;
+};
+
 const buildRawEmail = ({ from, to, subject, html }) => Buffer.from([
   `From: ${from}`,
   `To: ${to}`,
-  `Subject: ${subject}`,
+  `Subject: ${encodeEmailHeader(subject)}`,
   "MIME-Version: 1.0",
   "Content-Type: text/html; charset=utf-8",
   "Content-Transfer-Encoding: 8bit",

@@ -45,6 +45,10 @@ autorizá la cuenta remitente una vez y cargá sus credenciales y refresh token
 sólo desde el dashboard de Render. `GMAIL_SENDER` debe ser la dirección Gmail
 autorizada. No copies claves o tokens en archivos, logs, respuestas HTTP o
 evidencia de pruebas.
+Si la aplicación OAuth permanece en modo **Testing**, Google hace vencer el
+refresh token a los siete días. Antes de ese plazo, renovalo con el flujo OAuth
+o completá la publicación/verificación que corresponda antes de usarla de
+forma permanente.
 `APP_URL` debe ser la URL pública del frontend para que los enlaces de los
 recordatorios lleven al sitio publicado.
 

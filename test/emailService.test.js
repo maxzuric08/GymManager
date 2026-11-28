@@ -46,6 +46,9 @@ test("serializa un correo Gmail API con remitente, destinatario y HTML", () => {
 
   assert.match(decoded, /From: sender@example\.test/);
   assert.match(decoded, /To: member@example\.test/);
+  assert.match(decoded, new RegExp(
+    `Subject: =\\?UTF-8\\?B\\?${Buffer.from("Confirmación", "utf8").toString("base64")}\\?=`
+  ));
   assert.match(decoded, /Content-Type: text\/html/);
   assert.match(decoded, /<strong>Funciona<\/strong>/);
 });
