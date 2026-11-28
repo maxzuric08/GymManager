@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import Modal from "../Modal";
 import FormField from "../FormField";
+import EmptyState from "../EmptyState";
 import { mapErrorToField } from "../../utils/fieldErrors";
 import { getArgentinaDate, getArgentinaTimeShort, hasClassStarted } from "../../utils/argentinaTime";
 
@@ -611,8 +612,13 @@ const handleSubmit = async (e) => {
         <tbody>
           {classes.length === 0 ? (
             <tr>
-              <td colSpan="8" style={{ textAlign: "center", padding: "1rem" }}>
-                No hay clases programadas
+              <td colSpan="8" style={{ padding: "0.5rem" }}>
+                <EmptyState
+                  icon="🗓️"
+                  title="Todavía no hay clases programadas"
+                  description="Creá la primera clase con el formulario de arriba. Si se repite cada semana, usá la opción de clase recurrente."
+                  inTable
+                />
               </td>
             </tr>
           ) : (

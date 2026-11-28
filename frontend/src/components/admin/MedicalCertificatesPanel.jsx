@@ -5,6 +5,7 @@ import {
     reviewMedicalCertificateRequest,
     openMedicalCertificateFile,
 } from "../../services/api";
+import EmptyState from "../EmptyState";
 
 export default function MedicalCertificatesPanel() {
     const [certificates, setCertificates] = useState([]);
@@ -161,7 +162,7 @@ export default function MedicalCertificatesPanel() {
             </table>
 
             {certificates.length === 0 && (
-                <p style={styles.empty}>No hay aptos medicos para mostrar.</p>
+                <EmptyState icon="🩺" title="No hay aptos médicos para mostrar" description="Cuando un socio suba su apto médico, aparecerá acá para que lo apruebes o lo rechaces." compact />
             )}
 
             {rejectingId && (

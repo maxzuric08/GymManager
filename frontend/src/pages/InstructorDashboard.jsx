@@ -11,6 +11,7 @@ import {
   getClassStudentsRequest,
 } from "../services/api";
 import { getArgentinaDate, hasClassStarted } from "../utils/argentinaTime";
+import EmptyState from "../components/EmptyState";
 
 const STATUS_LABELS = {
   present: { label: "Presente", color: "#22c55e" },
@@ -286,7 +287,7 @@ export default function InstructorDashboard() {
       {activeTab === "agenda" && (
         <div style={styles.grid}>
           {myClasses.length === 0 ? (
-            <div style={styles.emptyState}>No tenés clases asignadas por el momento.</div>
+            <EmptyState icon="🗓️" title="No tenés clases asignadas por el momento" description="Cuando el gimnasio te asigne una clase, la vas a ver acá con su horario y sus alumnos. Revisá que tu disponibilidad horaria esté al día." />
           ) : (
             myClasses.map((cls) => {
               const classDate = getClassDate(cls.class_date);
@@ -394,7 +395,9 @@ export default function InstructorDashboard() {
               </thead>
               <tbody>
                 {!loadingHistory && overview.classes.length === 0 && (
-                  <tr><td colSpan="9" style={styles.empty}>No hay clases en el período seleccionado.</td></tr>
+                  <tr><td colSpan="9" style={{ padding: "0.5rem" }}>
+                    <EmptyState icon="✅" title="No hay clases en este período" description="Cambiá el rango de fechas para ver tu historial de asistencia." inTable />
+                  </td></tr>
                 )}
                 {overview.classes.map((row) => (
                   <tr key={row.class_id}>

@@ -11,6 +11,12 @@ function instructorName(instructor) {
   return [instructor?.first_name, instructor?.last_name].filter(Boolean).join(" ") || "Instructor asignado";
 }
 
+const SUGGESTIONS = [
+  "Quiero una clase de cardio después de las 18 h",
+  "Busco algo tranquilo para empezar la semana",
+  "¿Qué clases hay este fin de semana?",
+];
+
 export default function RecommendationsPanel() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
@@ -52,7 +58,17 @@ export default function RecommendationsPanel() {
       <div style={styles.chat} aria-live="polite">
         {messages.length === 0 && (
           <div style={styles.emptyState}>
-            Probá con: “Quiero una clase de cardio después de las 18 h” o “¿Qué instructor me recomendás para una clase tranquila?”.
+            <strong style={{ color: "#0f172a" }}>Preguntá lo que necesites</strong>
+            <p style={{ margin: "6px 0 14px" }}>
+              Te sugiero clases reales de la cartelera según tu objetivo y tu disponibilidad. Tocá una idea o escribí la tuya:
+            </p>
+            <div style={styles.chips}>
+              {SUGGESTIONS.map((suggestion) => (
+                <button key={suggestion} type="button" style={styles.chip} onClick={() => setQuestion(suggestion)}>
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -112,6 +128,8 @@ const styles = {
   disclaimer: { background: "#eff6ff", color: "#1d4ed8", borderRadius: "999px", padding: "6px 10px", fontSize: "0.8rem", fontWeight: "bold" },
   chat: { minHeight: "230px", maxHeight: "520px", overflowY: "auto", padding: "1rem", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", display: "flex", flexDirection: "column", gap: "12px" },
   emptyState: { color: "#64748b", lineHeight: 1.5, alignSelf: "center", maxWidth: "560px", textAlign: "center", margin: "auto" },
+  chips: { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px" },
+  chip: { border: "1px solid #bfdbfe", background: "#eff6ff", color: "#1d4ed8", borderRadius: "999px", padding: "8px 14px", cursor: "pointer", fontSize: "0.9rem", textAlign: "left" },
   userMessage: { alignSelf: "flex-end", maxWidth: "75%", whiteSpace: "pre-wrap", background: "#2563eb", color: "white", borderRadius: "14px 14px 2px 14px", padding: "10px 14px" },
   assistantMessage: { alignSelf: "flex-start", maxWidth: "90%", background: "white", color: "#1e293b", border: "1px solid #e2e8f0", borderRadius: "14px 14px 14px 2px", padding: "12px 14px" },
   answerText: { margin: "0 0 6px", lineHeight: 1.45 },

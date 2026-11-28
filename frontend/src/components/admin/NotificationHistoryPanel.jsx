@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import { getMembershipExpirationNotificationRunsRequest } from "../../services/api";
+import EmptyState from "../EmptyState";
 
 const STATUS = {
   completed: { label: "Completado", color: "#166534", background: "#dcfce7" },
@@ -165,7 +166,9 @@ export default function NotificationHistoryPanel() {
                 </tr>
               ))}
               {!loading && runs.length === 0 && (
-                <tr><td colSpan="7" style={styles.empty}>No hay ejecuciones para mostrar.</td></tr>
+                <tr><td colSpan="7" style={{ padding: "0.5rem" }}>
+                  <EmptyState icon="🔔" title="No hay ejecuciones para mostrar" description="El chequeo de vencimientos corre automáticamente y cada ejecución queda registrada acá." inTable />
+                </td></tr>
               )}
             </tbody>
           </table>
