@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import { getAllPaymentsAdminRequest } from "../../services/api";
+import EmptyState from "../EmptyState";
 
 const STATUS_OPTIONS = [
   { value: "", label: "Todos los estados" },
@@ -151,7 +152,9 @@ export default function PaymentsPanel() {
           </thead>
           <tbody>
             {!loading && payments.length === 0 && (
-              <tr><td colSpan="8" style={styles.empty}>No hay pagos en el periodo.</td></tr>
+              <tr><td colSpan="8" style={{ padding: "0.5rem" }}>
+                <EmptyState icon="🧾" title="No hay pagos en este período" description="Probá ampliar el rango de fechas. Los pagos aparecen cuando un socio completa el checkout de un plan." inTable />
+              </td></tr>
             )}
             {payments
               .filter((p) => {
