@@ -6,7 +6,11 @@ const {
   calculateExpirationDate,
 } = require("../src/services/membership.service");
 const { buildMembershipConfirmationEmail } = require("../src/services/emailService");
-const { processPayment, getCheckoutUrl } = require("../src/controllers/payments.controllers");
+const {
+  processPayment,
+  getCheckoutUrl,
+  hasLegacySandboxCheckoutUrl,
+} = require("../src/controllers/payments.controllers");
 
 const plan = {
   plan_id: 3,
@@ -80,6 +84,9 @@ test("usa el checkout Sandbox con credenciales de prueba", () => {
 
   assert.equal(getCheckoutUrl(preference, "TEST-access-token"), preference.sandbox_init_point);
   assert.equal(getCheckoutUrl(preference, "APP_USR-access-token"), preference.init_point);
+  assert.equal(hasLegacySandboxCheckoutUrl(preference.init_point, "TEST-access-token"), true);
+  assert.equal(hasLegacySandboxCheckoutUrl(preference.sandbox_init_point, "TEST-access-token"), false);
+  assert.equal(hasLegacySandboxCheckoutUrl(preference.init_point, "APP_USR-access-token"), false);
 });
 
 function paymentDependencies({ status = "approved", processedAt: initialProcessedAt = null } = {}) {

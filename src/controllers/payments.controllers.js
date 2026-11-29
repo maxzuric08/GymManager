@@ -3,10 +3,18 @@ const mercadoPago = require("../services/mercadoPago.service");
 
 const { assignMembership, notifyMembershipConfirmation } = require("../services/membership.service");
 
+const isSandboxAccessToken = (accessToken = process.env.MP_ACCESS_TOKEN) => accessToken?.startsWith("TEST-");
+
 const getCheckoutUrl = (preference, accessToken = process.env.MP_ACCESS_TOKEN) => {
-  const isSandbox = accessToken?.startsWith("TEST-");
+  const isSandbox = isSandboxAccessToken(accessToken);
   return isSandbox ? preference.sandbox_init_point : preference.init_point;
 };
+
+const hasLegacySandboxCheckoutUrl = (checkoutUrl, accessToken = process.env.MP_ACCESS_TOKEN) => (
+  isSandboxAccessToken(accessToken)
+  && checkoutUrl
+  && !checkoutUrl.includes("sandbox.mercadopago")
+);
 
 const getMyPayments = async (req, res) => {
   try {
@@ -108,13 +116,23 @@ const createCheckout = async (req, res) => {
       [req.user.id, plan.plan_id]
     );
 
-    if (existingPending.rows[0]) {
+    if (existingPending.rows[0] && !hasLegacySandboxCheckoutUrl(existingPending.rows[0].checkout_url)) {
       await client.query("COMMIT");
       return res.status(200).json({
         message: "Ya existe un pago pendiente para este plan",
         checkoutUrl: existingPending.rows[0].checkout_url,
         reused: true,
       });
+    }
+
+    if (existingPending.rows[0]) {
+      await client.query(
+        `UPDATE payments
+            SET payment_status = 'cancelled',
+                status_detail = 'Checkout de prueba reemplazado por un enlace Sandbox valido'
+          WHERE payment_id = $1`,
+        [existingPending.rows[0].payment_id]
+      );
     }
 
     await client.query(
@@ -404,4 +422,5 @@ module.exports = {
   getAllPayments,
   processPayment,
   getCheckoutUrl,
+  hasLegacySandboxCheckoutUrl,
 };
