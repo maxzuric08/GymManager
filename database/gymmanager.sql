@@ -218,7 +218,7 @@ CREATE TABLE IF NOT EXISTS membership_notification_deliveries (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     completed_at TIMESTAMPTZ,
     CHECK (delivery_status IN ('pending', 'sent', 'failed')),
-    UNIQUE (user_id, notification_type, expiration_date)
+    UNIQUE (user_id, notification_type, expiration_at)
 );
 
 CREATE INDEX IF NOT EXISTS idx_membership_notification_runs_started_at
