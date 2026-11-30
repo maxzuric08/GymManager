@@ -28,11 +28,11 @@ function argentinaDate(daysAhead) {
 const argentinaTimestamp = (daysAhead) => `${argentinaDate(daysAhead)}T12:00:00-03:00`;
 
 async function ensureBranch(client) {
-  const current = await client.query("SELECT branch_id FROM branches WHERE location = 'Sede Demo' ORDER BY branch_id LIMIT 1");
+  const current = await client.query("SELECT branch_id FROM branches WHERE location = 'Centro Activo' ORDER BY branch_id LIMIT 1");
   if (current.rows[0]) return current.rows[0].branch_id;
-  const legacy = await client.query("UPDATE branches SET location = 'Sede Demo', size = 'Demo' WHERE location = 'Pilar' RETURNING branch_id");
+  const legacy = await client.query("UPDATE branches SET location = 'Centro Activo', size = 'Sede principal' WHERE location IN ('Pilar', 'Sede Demo') RETURNING branch_id");
   if (legacy.rows[0]) return legacy.rows[0].branch_id;
-  const created = await client.query("INSERT INTO branches (location, size) VALUES ('Sede Demo', 'Demo') RETURNING branch_id");
+  const created = await client.query("INSERT INTO branches (location, size) VALUES ('Centro Activo', 'Sede principal') RETURNING branch_id");
   return created.rows[0].branch_id;
 }
 
@@ -210,7 +210,7 @@ async function seedDemo() {
     await client.query("BEGIN");
     const admin = await client.query(
       `INSERT INTO administrators (username,password,hierarchy,first_name,last_name,email)
-       VALUES ($1,$2,'superadmin','Admin','Demo','admin.demo@example.invalid')
+       VALUES ($1,$2,'superadmin','Mariana','Gómez','mariana.gomez@centroactivo.invalid')
        ON CONFLICT (username) DO UPDATE SET password=EXCLUDED.password,email=EXCLUDED.email RETURNING admin_id`,
       [process.env.DEMO_ADMIN_USERNAME, adminPassword],
     );
@@ -223,10 +223,10 @@ async function seedDemo() {
 
     const instructors = {};
     const instructorFixtures = [
-      { key: "yoga", username: process.env.DEMO_INSTRUCTOR_USERNAME, password: instructorPassword, firstName: "Sofía", lastName: "López", specialty: "Yoga y movilidad", email: "sofia.demo@example.invalid", dni: "30111222", from: "08:00", to: "13:00", status: "active" },
-      { key: "functional", username: "demo.funcional", password: supportPassword, firstName: "Valentina", lastName: "Díaz", specialty: "Entrenamiento funcional y spinning", email: "funcional.demo@example.invalid", dni: "31222333", from: "17:00", to: "21:00", status: "active" },
-      { key: "pilates", username: "demo.pilates", password: supportPassword, firstName: "Martín", lastName: "Suárez", specialty: "Pilates y rehabilitación funcional", email: "pilates.demo@example.invalid", dni: "32333444", from: "18:00", to: "21:00", status: "active" },
-      { key: "inactive", username: "demo.cross", password: supportPassword, firstName: "Lucas", lastName: "Méndez", specialty: "Cross training", email: "cross.demo@example.invalid", dni: "33444555", from: "08:00", to: "12:00", status: "inactive" },
+      { key: "yoga", username: process.env.DEMO_INSTRUCTOR_USERNAME, password: instructorPassword, firstName: "Sofía", lastName: "Romero", specialty: "Yoga y movilidad", email: "sofia.romero@centroactivo.invalid", dni: "30111222", from: "08:00", to: "13:00", status: "active" },
+      { key: "functional", username: "valentina.diaz", password: supportPassword, firstName: "Valentina", lastName: "Díaz", specialty: "Entrenamiento funcional y spinning", email: "valentina.diaz@centroactivo.invalid", dni: "31222333", from: "17:00", to: "21:00", status: "active" },
+      { key: "pilates", username: "martin.suarez", password: supportPassword, firstName: "Martín", lastName: "Suárez", specialty: "Pilates y rehabilitación funcional", email: "martin.suarez@centroactivo.invalid", dni: "32333444", from: "18:00", to: "21:00", status: "active" },
+      { key: "inactive", username: "lucas.mendez", password: supportPassword, firstName: "Lucas", lastName: "Méndez", specialty: "Cross training", email: "lucas.mendez@centroactivo.invalid", dni: "33444555", from: "08:00", to: "12:00", status: "inactive" },
     ];
     for (const fixture of instructorFixtures) instructors[fixture.key] = await upsertInstructor(client, { ...fixture, branchId });
 
@@ -234,24 +234,24 @@ async function seedDemo() {
     const userFixtures = [
       { key: "checkout", username: process.env.DEMO_USER_USERNAME, password: checkoutPassword, dni: process.env.DEMO_USER_DNI, email: process.env.DEMO_USER_EMAIL, firstName: "Socio", lastName: "Sin Plan", planId: null, expiration: null },
       { key: "active", username: process.env.DEMO_MEMBER_USERNAME, password: memberPassword, dni: process.env.DEMO_MEMBER_DNI, email: process.env.DEMO_MEMBER_EMAIL, firstName: "Socio", lastName: "Activo", planId: premiumPlanId, expiration: argentinaTimestamp(30) },
-      { key: "expiring", username: "demo.por-vencer", password: supportPassword, dni: "40111003", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Bruno", lastName: "Por Vencer", planId: basicPlanId, expiration: argentinaTimestamp(1) },
-      { key: "expired", username: "demo.vencido", password: supportPassword, dni: "40111004", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Elena", lastName: "Vencida", planId: basicPlanId, expiration: argentinaTimestamp(-2) },
-      ...[1, 2, 3, 4].map((n) => ({ key: `history${n}`, username: `demo.historia${n}`, password: supportPassword, dni: `4011100${4 + n}`, email: `historia${n}@example.invalid`, firstName: ["Tomás", "Camila", "Diego", "Julia"][n - 1], lastName: "Historia", planId: premiumPlanId, expiration: argentinaTimestamp(20) })),
+      { key: "expiring", username: "bruno.silva", password: supportPassword, dni: "40111003", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Bruno", lastName: "Silva", planId: basicPlanId, expiration: argentinaTimestamp(1) },
+      { key: "expired", username: "elena.torres", password: supportPassword, dni: "40111004", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Elena", lastName: "Torres", planId: basicPlanId, expiration: argentinaTimestamp(-2) },
+      ...[1, 2, 3, 4].map((n) => ({ key: `history${n}`, username: ["tomas.herrera", "camila.vega", "diego.fuentes", "julia.castro"][n - 1], password: supportPassword, dni: `4011100${4 + n}`, email: `${["tomas.herrera", "camila.vega", "diego.fuentes", "julia.castro"][n - 1]}@centroactivo.invalid`, firstName: ["Tomás", "Camila", "Diego", "Julia"][n - 1], lastName: ["Herrera", "Vega", "Fuentes", "Castro"][n - 1], planId: premiumPlanId, expiration: argentinaTimestamp(20) })),
     ];
     for (const fixture of userFixtures) users[fixture.key] = await upsertUser(client, { ...fixture, branchId, phone: `11111111${fixture.dni.slice(-1)}` });
     for (const key of ["active", "history1", "history2", "history3", "history4"]) await ensureCertificate(client, users[key], adminId);
 
     const classes = {};
     const classFixtures = [
-      { key: "yoga1", instructorId: instructors.yoga, name: "Yoga Integral · serie demo 1", capacity: 12, start: "09:00", end: "10:00", daysAhead: 2, status: "active", isPremium: false },
-      { key: "yoga2", instructorId: instructors.yoga, name: "Yoga Integral · serie demo 2", capacity: 12, start: "09:00", end: "10:00", daysAhead: 9, status: "active", isPremium: false },
-      { key: "yoga3", instructorId: instructors.yoga, name: "Yoga Integral · serie demo 3", capacity: 12, start: "09:00", end: "10:00", daysAhead: 16, status: "scheduled", isPremium: false },
-      { key: "functional", instructorId: instructors.functional, name: "Entrenamiento Funcional demo", capacity: 10, start: "18:00", end: "19:00", daysAhead: 3, status: "active", isPremium: false },
-      { key: "pilates", instructorId: instructors.pilates, name: "Pilates Mat demo", capacity: 8, start: "19:00", end: "20:00", daysAhead: 4, status: "active", isPremium: false },
-      { key: "full", instructorId: instructors.functional, name: "Spinning Premium demo · completo", capacity: 4, start: "19:00", end: "20:00", daysAhead: 5, status: "active", isPremium: true },
-      { key: "historyYoga", instructorId: instructors.yoga, name: "Yoga Integral · histórico demo", capacity: 12, start: "09:00", end: "10:00", daysAhead: -7, status: "active", isPremium: false },
-      { key: "historyFunctional", instructorId: instructors.functional, name: "Funcional · histórico demo", capacity: 10, start: "18:00", end: "19:00", daysAhead: -3, status: "active", isPremium: false },
-      { key: "inactive", instructorId: instructors.inactive, name: "Cross Training · instructor inactivo", capacity: 8, start: "10:00", end: "11:00", daysAhead: 6, status: "scheduled", isPremium: false },
+      { key: "yoga1", instructorId: instructors.yoga, name: "Yoga Integral - Lunes", capacity: 12, start: "09:00", end: "10:00", daysAhead: 2, status: "active", isPremium: false },
+      { key: "yoga2", instructorId: instructors.yoga, name: "Yoga Integral - Lunes siguiente", capacity: 12, start: "09:00", end: "10:00", daysAhead: 9, status: "active", isPremium: false },
+      { key: "yoga3", instructorId: instructors.yoga, name: "Yoga Integral - Lunes siguiente 2", capacity: 12, start: "09:00", end: "10:00", daysAhead: 16, status: "scheduled", isPremium: false },
+      { key: "functional", instructorId: instructors.functional, name: "Entrenamiento Funcional", capacity: 10, start: "18:00", end: "19:00", daysAhead: 3, status: "active", isPremium: false },
+      { key: "pilates", instructorId: instructors.pilates, name: "Pilates Mat", capacity: 8, start: "19:00", end: "20:00", daysAhead: 4, status: "active", isPremium: false },
+      { key: "full", instructorId: instructors.functional, name: "Spinning Premium", capacity: 4, start: "19:00", end: "20:00", daysAhead: 5, status: "active", isPremium: true },
+      { key: "historyYoga", instructorId: instructors.yoga, name: "Yoga Integral - historial", capacity: 12, start: "09:00", end: "10:00", daysAhead: -7, status: "active", isPremium: false },
+      { key: "historyFunctional", instructorId: instructors.functional, name: "Entrenamiento Funcional - historial", capacity: 10, start: "18:00", end: "19:00", daysAhead: -3, status: "active", isPremium: false },
+      { key: "inactive", instructorId: instructors.inactive, name: "Cross Training", capacity: 8, start: "10:00", end: "11:00", daysAhead: 6, status: "scheduled", isPremium: false },
     ];
     for (const fixture of classFixtures) classes[fixture.key] = await upsertClass(client, { ...fixture, branchId });
 
@@ -275,12 +275,12 @@ async function seedDemo() {
     await ensureNotificationRun(client, { userId: users.expired, expirationDays: -2, deliveryStatus: "failed", trigger: "scheduled" });
     await client.query(
       `UPDATE notifications SET message=$1,is_read=FALSE,priority='high' WHERE user_id=$2 AND notification_type='membership_expiration'`,
-      ["Tu plan Básico vence pronto. Esta notificación es parte del escenario demo.", users.expiring],
+      ["Tu plan Básico vence pronto. Renovalo para seguir reservando clases.", users.expiring],
     );
     const notification = await client.query("SELECT notification_id FROM notifications WHERE user_id=$1 AND notification_type='membership_expiration' LIMIT 1", [users.expiring]);
     if (!notification.rows[0]) await client.query(
       "INSERT INTO notifications (user_id,notification_type,message,is_read,priority) VALUES ($1,'membership_expiration',$2,FALSE,'high')",
-      [users.expiring, "Tu plan Básico vence pronto. Esta notificación es parte del escenario demo."],
+      [users.expiring, "Tu plan Básico vence pronto. Renovalo para seguir reservando clases."],
     );
     await client.query("COMMIT");
     console.log("✅ Escenario demo completo creado sin guardar contraseñas ni datos reales en el repositorio");

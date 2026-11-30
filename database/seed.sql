@@ -9,17 +9,17 @@ DECLARE
     v_reminder_run_id INTEGER; v_delivery_user_id INTEGER; definition RECORD;
 BEGIN
     -- Compatibilidad con el nombre de la sede de versiones anteriores del seed.
-    UPDATE branches SET location = 'Sede Demo', size = 'Demo'
-     WHERE location = 'Pilar' AND NOT EXISTS (SELECT 1 FROM branches WHERE location = 'Sede Demo');
+    UPDATE branches SET location = 'Centro Activo', size = 'Sede principal'
+     WHERE location IN ('Pilar', 'Sede Demo') AND NOT EXISTS (SELECT 1 FROM branches WHERE location = 'Centro Activo');
     INSERT INTO branches (location, size)
-    SELECT 'Sede Demo', 'Demo' WHERE NOT EXISTS (SELECT 1 FROM branches WHERE location = 'Sede Demo');
-    SELECT branch_id INTO v_branch_id FROM branches WHERE location = 'Sede Demo' ORDER BY branch_id LIMIT 1;
+    SELECT 'Centro Activo', 'Sede principal' WHERE NOT EXISTS (SELECT 1 FROM branches WHERE location = 'Centro Activo');
+    SELECT branch_id INTO v_branch_id FROM branches WHERE location = 'Centro Activo' ORDER BY branch_id LIMIT 1;
 
     INSERT INTO administrators (username, password, hierarchy, first_name, last_name, email, phone)
-    VALUES ('admin1', demo_password_hash, 'superadmin', 'Admin', 'Demo', 'admin.demo@example.invalid', '111111111')
+    VALUES ('mariana.gomez', demo_password_hash, 'superadmin', 'Mariana', 'Gómez', 'mariana.gomez@centroactivo.invalid', '111111111')
     ON CONFLICT (username) DO UPDATE SET password = EXCLUDED.password, hierarchy = EXCLUDED.hierarchy,
       first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, email = EXCLUDED.email, phone = EXCLUDED.phone;
-    SELECT admin_id INTO v_admin_id FROM administrators WHERE username = 'admin1';
+    SELECT admin_id INTO v_admin_id FROM administrators WHERE username = 'mariana.gomez';
 
     INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium)
     SELECT 'Básico', 18000, '1 mes', 'Clases estándar y hasta 4 reservas futuras activas', 4, 'active', 1, 'months', FALSE
@@ -38,10 +38,10 @@ BEGIN
     INSERT INTO plan_branch (plan_id, branch_id) VALUES (v_basic_plan_id, v_branch_id), (v_premium_plan_id, v_branch_id) ON CONFLICT DO NOTHING;
 
     FOR definition IN SELECT * FROM (VALUES
-      ('instructor.demo','Sofía','López','Yoga y movilidad','sofia.demo@example.invalid','30111222','08:00','13:00','active'),
-      ('instructor.funcional','Valentina','Díaz','Entrenamiento funcional y spinning','valentina.demo@example.invalid','31222333','17:00','21:00','active'),
-      ('instructor.pilates','Martín','Suárez','Pilates y rehabilitación funcional','martin.demo@example.invalid','32333444','18:00','21:00','active'),
-      ('instructor.inactivo','Lucas','Méndez','Cross training','lucas.demo@example.invalid','33444555','08:00','12:00','inactive')
+      ('sofia.romero','Sofía','Romero','Yoga y movilidad','sofia.romero@centroactivo.invalid','30111222','08:00','13:00','active'),
+      ('valentina.diaz','Valentina','Díaz','Entrenamiento funcional y spinning','valentina.diaz@centroactivo.invalid','31222333','17:00','21:00','active'),
+      ('martin.suarez','Martín','Suárez','Pilates y rehabilitación funcional','martin.suarez@centroactivo.invalid','32333444','18:00','21:00','active'),
+      ('lucas.mendez','Lucas','Méndez','Cross training','lucas.mendez@centroactivo.invalid','33444555','08:00','12:00','inactive')
     ) AS d(username, first_name, last_name, specialty, email, dni, available_from, available_to, status) LOOP
       INSERT INTO instructors (username,password,specialty,email,first_name,last_name,dni,branch_id,available_from,available_to,status)
       VALUES (definition.username,demo_password_hash,definition.specialty,definition.email,definition.first_name,definition.last_name,
@@ -52,14 +52,14 @@ BEGIN
     END LOOP;
 
     FOR definition IN SELECT * FROM (VALUES
-      ('socio.sin-plan',NULL::text,'Sofía','Sin Plan','40111001','sin.plan@example.invalid',NULL::integer),
-      ('socio.activo','premium','Paula','Activa','40111002','activa@example.invalid',30),
-      ('socio.por-vencer','basic','Bruno','Por Vencer','40111003','por.vencer@example.invalid',1),
-      ('socio.vencido','basic','Elena','Vencida','40111004','vencido@example.invalid',-2),
-      ('socio.historia1','premium','Tomás','Historia','40111005','historia1@example.invalid',20),
-      ('socio.historia2','premium','Camila','Historia','40111006','historia2@example.invalid',20),
-      ('socio.historia3','premium','Diego','Historia','40111007','historia3@example.invalid',20),
-      ('socio.historia4','premium','Julia','Historia','40111008','historia4@example.invalid',20)
+      ('lucas.perez',NULL::text,'Lucas','Pérez','40111001','lucas.perez@centroactivo.invalid',NULL::integer),
+      ('valentina.rojas','premium','Valentina','Rojas','40111002','valentina.rojas@centroactivo.invalid',30),
+      ('bruno.silva','basic','Bruno','Silva','40111003','bruno.silva@centroactivo.invalid',1),
+      ('elena.torres','basic','Elena','Torres','40111004','elena.torres@centroactivo.invalid',-2),
+      ('tomas.herrera','premium','Tomás','Herrera','40111005','tomas.herrera@centroactivo.invalid',20),
+      ('camila.vega','premium','Camila','Vega','40111006','camila.vega@centroactivo.invalid',20),
+      ('diego.fuentes','premium','Diego','Fuentes','40111007','diego.fuentes@centroactivo.invalid',20),
+      ('julia.castro','premium','Julia','Castro','40111008','julia.castro@centroactivo.invalid',20)
     ) AS d(username,plan_code,first_name,last_name,dni,email,expiration_days) LOOP
       INSERT INTO users (branch_id,plan_id,username,password,dni,first_name,last_name,email,phone,birth_date,user_status,plan_expiration_date)
       VALUES (v_branch_id,CASE definition.plan_code WHEN 'basic' THEN v_basic_plan_id WHEN 'premium' THEN v_premium_plan_id ELSE NULL END,
@@ -71,7 +71,7 @@ BEGIN
         user_status=EXCLUDED.user_status,plan_expiration_date=EXCLUDED.plan_expiration_date;
     END LOOP;
 
-    FOR definition IN SELECT unnest(ARRAY['socio.activo','socio.historia1','socio.historia2','socio.historia3','socio.historia4']) AS username LOOP
+    FOR definition IN SELECT unnest(ARRAY['valentina.rojas','tomas.herrera','camila.vega','diego.fuentes','julia.castro']) AS username LOOP
       SELECT u.user_id INTO v_user_id FROM users u WHERE u.username = definition.username;
       UPDATE medical_certificates SET file_name='apto-demo.pdf',mime_type='application/pdf',file_data='demo'::bytea,
         status='approved',rejection_reason=NULL,reviewed_at=CURRENT_TIMESTAMP,reviewed_by=v_admin_id
@@ -82,15 +82,15 @@ BEGIN
 
     -- Las primeras tres instancias forman una serie semanal; el nombre estable evita duplicados al recalcular fechas.
     FOR definition IN SELECT * FROM (VALUES
-      ('instructor.demo','Yoga Integral · serie demo 1',12,'09:00','10:00',2,'active',FALSE),
-      ('instructor.demo','Yoga Integral · serie demo 2',12,'09:00','10:00',9,'active',FALSE),
-      ('instructor.demo','Yoga Integral · serie demo 3',12,'09:00','10:00',16,'scheduled',FALSE),
-      ('instructor.funcional','Entrenamiento Funcional demo',10,'18:00','19:00',3,'active',FALSE),
-      ('instructor.pilates','Pilates Mat demo',8,'19:00','20:00',4,'active',FALSE),
-      ('instructor.funcional','Spinning Premium demo · completo',4,'19:00','20:00',5,'active',TRUE),
-      ('instructor.demo','Yoga Integral · histórico demo',12,'09:00','10:00',-7,'active',FALSE),
-      ('instructor.funcional','Funcional · histórico demo',10,'18:00','19:00',-3,'active',FALSE),
-      ('instructor.inactivo','Cross Training · instructor inactivo',8,'10:00','11:00',6,'scheduled',FALSE)
+      ('sofia.romero','Yoga Integral - Lunes',12,'09:00','10:00',2,'active',FALSE),
+      ('sofia.romero','Yoga Integral - Lunes siguiente',12,'09:00','10:00',9,'active',FALSE),
+      ('sofia.romero','Yoga Integral - Lunes siguiente 2',12,'09:00','10:00',16,'scheduled',FALSE),
+      ('valentina.diaz','Entrenamiento Funcional',10,'18:00','19:00',3,'active',FALSE),
+      ('martin.suarez','Pilates Mat',8,'19:00','20:00',4,'active',FALSE),
+      ('valentina.diaz','Spinning Premium',4,'19:00','20:00',5,'active',TRUE),
+      ('sofia.romero','Yoga Integral - historial',12,'09:00','10:00',-7,'active',FALSE),
+      ('valentina.diaz','Entrenamiento Funcional - historial',10,'18:00','19:00',-3,'active',FALSE),
+      ('lucas.mendez','Cross Training',8,'10:00','11:00',6,'scheduled',FALSE)
     ) AS d(instructor_username,class_name,capacity,start_time,end_time,days_from_today,status,is_premium) LOOP
       SELECT i.instructor_id INTO v_instructor_id FROM instructors i WHERE i.username = definition.instructor_username;
       SELECT c.class_id INTO v_class_id FROM classes c WHERE c.instructor_id = v_instructor_id AND c.class_name = definition.class_name ORDER BY c.class_id LIMIT 1;
@@ -102,11 +102,11 @@ BEGIN
     END LOOP;
 
     FOR definition IN SELECT * FROM (VALUES
-      ('socio.activo','Yoga Integral · serie demo 1'),
-      ('socio.historia1','Spinning Premium demo · completo'),('socio.historia2','Spinning Premium demo · completo'),
-      ('socio.historia3','Spinning Premium demo · completo'),('socio.historia4','Spinning Premium demo · completo'),
-      ('socio.historia1','Yoga Integral · histórico demo'),('socio.historia2','Yoga Integral · histórico demo'),
-      ('socio.historia3','Funcional · histórico demo'),('socio.historia4','Funcional · histórico demo')
+      ('valentina.rojas','Yoga Integral - Lunes'),
+      ('tomas.herrera','Spinning Premium'),('camila.vega','Spinning Premium'),
+      ('diego.fuentes','Spinning Premium'),('julia.castro','Spinning Premium'),
+      ('tomas.herrera','Yoga Integral - historial'),('camila.vega','Yoga Integral - historial'),
+      ('diego.fuentes','Entrenamiento Funcional - historial'),('julia.castro','Entrenamiento Funcional - historial')
     ) AS d(username,class_name) LOOP
       SELECT u.user_id INTO v_user_id FROM users u WHERE u.username = definition.username;
       SELECT c.class_id INTO v_class_id FROM classes c WHERE c.class_name = definition.class_name ORDER BY c.class_id LIMIT 1;
@@ -116,10 +116,10 @@ BEGIN
     END LOOP;
 
     FOR definition IN SELECT * FROM (VALUES
-      ('socio.historia1','Yoga Integral · histórico demo','present','Asistencia confirmada','instructor'),
-      ('socio.historia2','Yoga Integral · histórico demo','late','Llegó unos minutos tarde','instructor'),
-      ('socio.historia3','Funcional · histórico demo','absent','Ausencia registrada','admin'),
-      ('socio.historia4','Funcional · histórico demo','excused','Justificación cargada','admin')
+      ('tomas.herrera','Yoga Integral - historial','present','Asistencia confirmada','instructor'),
+      ('camila.vega','Yoga Integral - historial','late','Llegó unos minutos tarde','instructor'),
+      ('diego.fuentes','Entrenamiento Funcional - historial','absent','Ausencia registrada','admin'),
+      ('julia.castro','Entrenamiento Funcional - historial','excused','Justificación cargada','admin')
     ) AS d(username,class_name,status,notes,marked_by) LOOP
       SELECT u.user_id INTO v_user_id FROM users u WHERE u.username=definition.username;
       SELECT c.class_id,c.instructor_id INTO v_class_id,v_instructor_id FROM classes c WHERE c.class_name=definition.class_name ORDER BY c.class_id LIMIT 1;
@@ -133,8 +133,8 @@ BEGIN
     END LOOP;
 
     FOR definition IN SELECT * FROM (VALUES
-      ('socio.activo','premium',32000::numeric,'demo-mp-approved-active','demo-payment-active',30),
-      ('socio.vencido','basic',18000::numeric,'demo-mp-approved-expired','demo-payment-expired',-2)
+      ('valentina.rojas','premium',32000::numeric,'sandbox-approved-active','seed-payment-active',30),
+      ('elena.torres','basic',18000::numeric,'sandbox-approved-expired','seed-payment-expired',-2)
     ) AS d(username,plan_code,amount,mp_payment_id,external_reference,expiration_days) LOOP
       SELECT users.user_id INTO v_user_id FROM users WHERE username=definition.username;
       UPDATE payments SET user_id=v_user_id,plan_id=CASE definition.plan_code WHEN 'premium' THEN v_premium_plan_id ELSE v_basic_plan_id END,
@@ -152,7 +152,7 @@ BEGIN
 
     -- Dos corridas de recordatorios visibles, sin generar envíos reales.
     FOR definition IN SELECT * FROM (VALUES
-      ('socio.por-vencer','sent','manual',1),('socio.vencido','failed','scheduled',-2)
+      ('bruno.silva','sent','manual',1),('elena.torres','failed','scheduled',-2)
     ) AS d(username,delivery_status,trigger,expiration_days) LOOP
       SELECT users.user_id INTO v_delivery_user_id FROM users WHERE username=definition.username;
       SELECT r.notification_run_id INTO v_reminder_run_id FROM membership_notification_runs r JOIN membership_notification_deliveries d ON d.notification_run_id=r.notification_run_id
@@ -172,8 +172,8 @@ BEGIN
           CASE WHEN definition.delivery_status='failed' THEN 'Error de entrega demo' ELSE NULL END,CURRENT_TIMESTAMP - INTERVAL '1 day'); END IF;
     END LOOP;
 
-    UPDATE notifications SET message='Tu plan Básico vence pronto. Esta notificación es parte del escenario demo.',is_read=FALSE,priority='high'
-    WHERE user_id=(SELECT user_id FROM users WHERE username='socio.por-vencer') AND notification_type='membership_expiration';
+    UPDATE notifications SET message='Tu plan Básico vence pronto. Renovalo para seguir reservando clases.',is_read=FALSE,priority='high'
+    WHERE user_id=(SELECT user_id FROM users WHERE username='bruno.silva') AND notification_type='membership_expiration';
     IF NOT FOUND THEN INSERT INTO notifications (user_id,notification_type,message,is_read,priority)
-      SELECT user_id,'membership_expiration','Tu plan Básico vence pronto. Esta notificación es parte del escenario demo.',FALSE,'high' FROM users WHERE username='socio.por-vencer'; END IF;
+      SELECT user_id,'membership_expiration','Tu plan Básico vence pronto. Renovalo para seguir reservando clases.',FALSE,'high' FROM users WHERE username='bruno.silva'; END IF;
 END $$;

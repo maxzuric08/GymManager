@@ -140,12 +140,12 @@ credenciales locales son ficticias y solo sirven para desarrollo:
 
 | Rol | Usuario | Contraseña | Escenario |
 | --- | --- | --- | --- |
-| Administrador | `admin1` | `123456` | Clases, asistencia, pagos y notificaciones. |
-| Instructor | `instructor.demo` | `123456` | Historial y asistencia de Yoga. |
-| Socio activo | `socio.activo` | `123456` | Plan Premium, apto aprobado y reserva futura. |
-| Socio sin plan | `socio.sin-plan` | `123456` | Selección de plan y checkout sandbox. |
-| Socio por vencer | `socio.por-vencer` | `123456` | Aviso de vencimiento y renovación. |
-| Socio vencido | `socio.vencido` | `123456` | Membresía vencida e historial de pago. |
+| Administrador | `mariana.gomez` | `123456` | Clases, asistencia, pagos y notificaciones. |
+| Instructor | `sofia.romero` | `123456` | Historial y asistencia de Yoga. |
+| Socio activo | `valentina.rojas` | `123456` | Plan Premium, apto aprobado y reserva futura. |
+| Socio sin plan | `lucas.perez` | `123456` | Selección de plan y checkout sandbox. |
+| Socio por vencer | `bruno.silva` | `123456` | Aviso de vencimiento y renovación. |
+| Socio vencido | `elena.torres` | `123456` | Membresía vencida e historial de pago. |
 
 `compose.yaml` no carga datos demo. Para un despliegue productivo usá solo ese
 archivo: `docker compose -f compose.yaml up -d`.
@@ -180,7 +180,7 @@ docker compose logs -f backend
 
 En la primera creación del volumen, PostgreSQL ejecuta `database/gymmanager.sql`
 y, en desarrollo, `database/seed.sql`. El escenario contiene una única **Sede
-Demo**, planes Básico/Premium, una serie semanal, clases futuras con cupo, una
+Activo**, planes Básico/Premium, una serie semanal, clases futuras con cupo, una
 clase premium llena, un instructor inactivo y clases históricas con asistencia.
 Las fechas se calculan con la hora de Argentina.
 
@@ -273,7 +273,7 @@ Cada clase es **estándar** (por defecto) o **premium**, y el administrador lo e
 - **Valores por defecto:** la migración (`src/initDb.js`, idempotente) agrega `plans.includes_premium` y `classes.is_premium` en `FALSE`. Las clases y planes existentes quedan estándar, así que ninguna reserva actual se rompe.
 - Al editar un plan o una clase sin enviar el campo, se conserva el valor actual.
 - **Reservas ya confirmadas:** marcar una clase como premium, o cambiar de plan, no cancela reservas existentes; la regla se aplica a las reservas nuevas.
-- **Datos demo** (`database/seed.sql`): planes Básico y Premium, la clase premium futura y llena `Spinning Premium demo · completo`, y socios Premium con apto aprobado para sus reservas. Las cuentas de recorrido están en la tabla de entorno local anterior.
+- **Datos demo** (`database/seed.sql`): planes Básico y Premium, la clase premium futura y llena `Spinning Premium`, y socios Premium con apto aprobado para sus reservas. Las cuentas de recorrido están en la tabla de entorno local anterior.
 
 ## Pruebas automáticas
 
