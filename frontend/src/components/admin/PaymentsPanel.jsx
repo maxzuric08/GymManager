@@ -27,8 +27,8 @@ const formatInputDate = (date) => {
 
 const formatDate = (iso) => {
   if (!iso) return "-";
-  const d = new Date(iso.includes("T") ? iso : `${iso}T00:00:00`);
-  return isNaN(d) ? "-" : d.toLocaleDateString("es-AR");
+  const d = new Date(iso);
+  return isNaN(d) ? "-" : d.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short" });
 };
 
 const formatAmount = (amount) => {

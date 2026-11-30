@@ -14,8 +14,10 @@ const PAYMENT_STATUS_LABELS = {
 
 const formatDate = (value) => {
   if (!value) return "Sin fecha informada";
-  const normalized = String(value).slice(0, 10);
-  return new Date(`${normalized}T00:00:00`).toLocaleDateString("es-AR");
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Sin fecha informada" : date.toLocaleString("es-AR", {
+    timeZone: "America/Argentina/Buenos_Aires", dateStyle: "medium", timeStyle: "short",
+  });
 };
 
 const describeLimit = (classLimit) => {
@@ -26,11 +28,8 @@ const describeLimit = (classLimit) => {
 
 const daysUntilExpiry = (expirationDate) => {
   if (!expirationDate) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
   const expiry = new Date(expirationDate);
-  expiry.setHours(0, 0, 0, 0);
-  return Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+  return Math.ceil((expiry - new Date()) / (1000 * 60 * 60 * 24));
 };
 
 export default function MembershipPanel({ plans, currentUser, onMembershipUpdated }) {
@@ -97,7 +96,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
 
   const membership = data?.membership;
   const days = daysUntilExpiry(membership?.plan_expiration_date);
-  const hasActivePlan = !!membership?.plan_id;
+  const hasActivePlan = !!membership?.plan_id && new Date(membership.plan_expiration_date) > new Date();
   const canRenew = !hasActivePlan || (days !== null && days <= 5);
 
   const handlePlanClick = (plan) => {
@@ -146,14 +145,14 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
 
       <h2 style={styles.sectionTitle}>Planes disponibles</h2>
       <div style={styles.grid}>
-        {plans.length === 0 && (
+        {plans.filter((plan) => !plan.is_trial).length === 0 && (
           <EmptyState
             icon="🏷️"
             title="No hay planes disponibles por ahora"
             description="El gimnasio todavía no publicó planes. Volvé a revisar más tarde o consultá en recepción."
           />
         )}
-        {plans.map((plan) => {
+        {plans.filter((plan) => !plan.is_trial).map((plan) => {
           const isCurrent = Number(membership?.plan_id || currentUser.plan_id) === Number(plan.plan_id);
           return (
             <article

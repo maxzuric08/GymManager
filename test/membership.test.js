@@ -19,9 +19,10 @@ const plan = {
 };
 
 test("calcula los vencimientos desde una unica regla", () => {
-  assert.equal(calculateExpirationDate(10, "days", "2026-01-25"), "2026-02-04");
-  assert.equal(calculateExpirationDate(2, "weeks", "2026-01-25"), "2026-02-08");
-  assert.equal(calculateExpirationDate(1, "months", "2026-01-25"), "2026-02-25");
+  assert.equal(calculateExpirationDate(15, "minutes", "2026-01-25T10:00:00Z"), "2026-01-25T10:15:00.000Z");
+  assert.equal(calculateExpirationDate(10, "days", "2026-01-25"), "2026-02-04T03:00:00.000Z");
+  assert.equal(calculateExpirationDate(2, "weeks", "2026-01-25"), "2026-02-08T03:00:00.000Z");
+  assert.equal(calculateExpirationDate(1, "months", "2026-01-25"), "2026-02-25T03:00:00.000Z");
 });
 
 test("asignar una membresia actualiza el plan y devuelve sus fechas", async () => {
@@ -37,9 +38,9 @@ test("asignar una membresia actualiza el plan y devuelve sus fechas", async () =
 
   const membership = await assignMembership(client, { userId: 7, plan, startDate: "2026-01-25" });
 
-  assert.equal(membership.startDate, "2026-01-25");
-  assert.equal(membership.expirationDate, "2026-02-25");
-  assert.deepEqual(calls[0].params, [3, "2026-02-25", 7]);
+  assert.equal(membership.startDate, "2026-01-25T03:00:00.000Z");
+  assert.equal(membership.expirationDate, "2026-02-25T03:00:00.000Z");
+  assert.deepEqual(calls[0].params, [3, "2026-02-25T03:00:00.000Z", 7]);
 });
 
 test("el email de confirmacion incluye los datos de la membresia", () => {
@@ -69,7 +70,8 @@ test("el email de confirmacion formatea fechas devueltas por PostgreSQL", () => 
   });
 
   assert.doesNotMatch(email.html, /Invalid Date/);
-  assert.match(email.html, /25 de febrero de 2026/);
+  assert.match(email.html, /24 de febrero de 2026/);
+  assert.match(email.html, /09:00/);
 });
 
 function paymentDependencies({ status = "approved", processedAt = null } = {}) {

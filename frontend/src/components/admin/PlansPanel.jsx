@@ -206,8 +206,9 @@ export default function PlansPanel() {
             <FormField id="plan-duration-value" label="Duración" help="Número entero. Si lo dejás vacío se toma 1." error={fieldErrors.duration_value}>
               <input name="duration_value" type="number" value={formData.duration_value} onChange={handleInputChange} min="1" style={styles.input} />
             </FormField>
-            <FormField id="plan-duration-unit" label="Unidad de duración" help="Máximos: 3650 días, 520 semanas o 120 meses." error={fieldErrors.duration_unit}>
+            <FormField id="plan-duration-unit" label="Unidad de duración" help="Máximos: 1440 minutos, 3650 días, 520 semanas o 120 meses." error={fieldErrors.duration_unit}>
               <select name="duration_unit" value={formData.duration_unit} onChange={handleInputChange} style={styles.input}>
+                <option value="minutes">Minutos</option>
                 <option value="days">Días</option>
                 <option value="months">Meses</option>
                 <option value="weeks">Semanas</option>
@@ -249,6 +250,7 @@ export default function PlansPanel() {
                 {plan.duration_value} {
                   plan.duration_unit === 'days' ? 'Día(s)' :
                   plan.duration_unit === 'weeks' ? 'Semana(s)' :
+                  plan.duration_unit === 'minutes' ? 'Minuto(s)' :
                   'Mes(es)'
                 }
               </td>

@@ -160,6 +160,10 @@ const updateUser = async (req, res) => {
         await client.query("ROLLBACK");
         return res.status(400).json({ error: "El plan seleccionado no existe o esta inactivo" });
       }
+      if (plan.is_trial) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ error: "El Día de prueba solo puede asignarse al crear un usuario." });
+      }
       assignedPlan = plan;
       expirationDate = null;
     }

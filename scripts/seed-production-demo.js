@@ -75,6 +75,12 @@ async function seedDemo() {
     )).rows[0].plan_id;
 
     await client.query(
+      `INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, is_trial)
+       SELECT 'Día de prueba', 0, '15 minuto(s)', 'Probá GymManager durante 15 minutos', 20, 'active', 15, 'minutes', TRUE
+       WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plan_type = 'Día de prueba')`,
+    );
+
+    await client.query(
       `INSERT INTO users (branch_id, username, password, dni, first_name, last_name, email, user_status)
        VALUES ($1, $2, $3, $4, 'Socio', 'Demo', $5, 'active')
        ON CONFLICT (username) DO UPDATE

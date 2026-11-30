@@ -56,8 +56,8 @@ const createCheckout = async (req, res) => {
       `SELECT user_id,
               plan_id,
               plan_expiration_date,
-              (plan_expiration_date - CURRENT_DATE)::int AS days_until_expiration,
-              (plan_expiration_date - INTERVAL '5 days')::date AS renewal_available_from
+              plan_expiration_date - CURRENT_TIMESTAMP AS time_until_expiration,
+              plan_expiration_date - INTERVAL '5 days' AS renewal_available_from
          FROM users
         WHERE user_id = $1 AND user_status = 'active'`,
       [req.user.id]
@@ -80,10 +80,10 @@ const createCheckout = async (req, res) => {
     if (
       user.plan_id
       && user.plan_expiration_date
-      && Number(user.days_until_expiration) > 5
+      && new Date(user.plan_expiration_date) > new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
     ) {
       await client.query("ROLLBACK");
-      const availableFrom = user.renewal_available_from.toISOString().slice(0, 10);
+      const availableFrom = new Date(user.renewal_available_from).toISOString();
       return res.status(409).json({
         error: `Todavia tenes una membresia activa. Podras renovar o cambiar de plan desde el ${availableFrom}.`,
         renewal_available_from: availableFrom,
@@ -91,6 +91,10 @@ const createCheckout = async (req, res) => {
     }
 
     const plan = planResult.rows[0];
+    if (plan.is_trial) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "El Día de prueba solo puede asignarse al crear un usuario." });
+    }
     const existingPending = await client.query(
       `SELECT payment_id, checkout_url
          FROM payments
@@ -224,13 +228,7 @@ const processPayment = async (paymentId, dependencies = {}) => {
         Number(localPayment.current_plan_id) === Number(localPayment.plan_id)
         && localPayment.current_plan_expiration_date
       ) {
-        const currentExpirationValue = localPayment.current_plan_expiration_date;
-        const currentExpirationDate = currentExpirationValue instanceof Date
-          ? currentExpirationValue.toISOString().slice(0, 10)
-          : String(currentExpirationValue).slice(0, 10);
-        const currentExpiration = new Date(
-          `${currentExpirationDate}T00:00:00Z`
-        );
+        const currentExpiration = new Date(localPayment.current_plan_expiration_date);
         if (currentExpiration > approvedDate) membershipStart = currentExpiration;
       }
 

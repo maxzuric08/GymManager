@@ -87,9 +87,10 @@ export default function UsersPanel() {
   const handlePhoneChange = (e) => setField(e.target.name, e.target.value.replace(/[^\d\s-]/g, ""));
 
   // Los planes inactivos no se pueden asignar, salvo el que el usuario ya tiene.
-  const selectablePlans = plans.filter(
-    (plan) => plan.status === "active" || Number(plan.plan_id) === Number(formData.plan_id)
-  );
+  const selectablePlans = plans.filter((plan) => (
+    (plan.status === "active" || Number(plan.plan_id) === Number(formData.plan_id))
+    && (!plan.is_trial || !editingUser || Number(plan.plan_id) === Number(formData.plan_id))
+  ));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -278,7 +279,7 @@ export default function UsersPanel() {
                 ))}
               </select>
             </FormField>
-            <FormField id="user-plan" label="Plan" help="Opcional. Solo se pueden elegir planes activos." error={fieldErrors.plan_id}>
+            <FormField id="user-plan" label="Plan" help={editingUser ? "Opcional. El Día de prueba solo se asigna al crear un usuario." : "Opcional. El Día de prueba solo puede asignarse en este alta."} error={fieldErrors.plan_id}>
               <select name="plan_id" value={formData.plan_id ?? ""} onChange={handleInputChange} style={styles.input}>
                 <option value="">Sin plan</option>
                 {selectablePlans.map((plan) => (

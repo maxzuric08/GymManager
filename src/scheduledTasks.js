@@ -16,13 +16,13 @@ const initializeScheduledTasks = ({
     console.log(`${status} Recordatorio de vencimiento: ${result.sent} enviados, ${result.failed} fallidos, ${result.skipped} omitidos`);
   }, { timezone: ARGENTINA_TIME_ZONE, noOverlap: true });
 
-  cronClient.schedule("0 0 * * *", async () => {
+  cronClient.schedule("*/15 * * * *", async () => {
     console.log("\n🗑️ Desactivando planes vencidos...");
     try {
       const result = await db.query(`
         UPDATE users
         SET plan_id = NULL, plan_expiration_date = NULL
-        WHERE plan_expiration_date < (CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::date
+        WHERE plan_expiration_date <= CURRENT_TIMESTAMP
           AND plan_id IS NOT NULL
         RETURNING user_id
       `);

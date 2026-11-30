@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS plans (
     class_limit INTEGER,
     status VARCHAR(20) DEFAULT 'active',
     duration_value INTEGER DEFAULT 1,
-    duration_unit VARCHAR(20) DEFAULT 'months'
+    duration_unit VARCHAR(20) DEFAULT 'months',
+    is_trial BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 -- Sedes
@@ -40,7 +41,7 @@ CREATE TABLE IF NOT EXISTS users (
     user_status VARCHAR(20) DEFAULT 'active',
     birth_date DATE,
     registration_date DATE DEFAULT CURRENT_DATE,
-    plan_expiration_date DATE
+    plan_expiration_date TIMESTAMPTZ
 );
 
 -- Profesor
@@ -145,7 +146,7 @@ CREATE TABLE IF NOT EXISTS payments (
     user_id INTEGER REFERENCES users(user_id),    plan_id INTEGER REFERENCES plans(plan_id),
     amount DECIMAL(10, 2) NOT NULL,
     payment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    expiry_date DATE,
+    expiry_date TIMESTAMPTZ,
     payment_status VARCHAR(30),
     payment_method VARCHAR(50),
     corresponding_month VARCHAR(20),
@@ -192,7 +193,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE TABLE IF NOT EXISTS membership_notification_runs (
     notification_run_id SERIAL PRIMARY KEY,
     notification_type VARCHAR(50) NOT NULL,
-    target_expiration_date DATE NOT NULL,
+    target_expiration_at TIMESTAMPTZ NOT NULL,
     trigger VARCHAR(20) NOT NULL DEFAULT 'scheduled',
     status VARCHAR(20) NOT NULL DEFAULT 'running',
     processed_count INTEGER NOT NULL DEFAULT 0,
@@ -211,7 +212,7 @@ CREATE TABLE IF NOT EXISTS membership_notification_deliveries (
     notification_run_id INTEGER REFERENCES membership_notification_runs(notification_run_id) ON DELETE SET NULL,
     user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     notification_type VARCHAR(50) NOT NULL,
-    expiration_date DATE NOT NULL,
+    expiration_at TIMESTAMPTZ NOT NULL,
     delivery_status VARCHAR(20) NOT NULL DEFAULT 'pending',
     error_message TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,

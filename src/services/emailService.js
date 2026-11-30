@@ -65,8 +65,36 @@ const createEmailSender = ({ createClient = createGmailClient } = {}) =>
 
 const sendEmail = createEmailSender();
 
+const getFrontendLoginUrl = () => {
+  try {
+    const url = new URL(process.env.APP_URL);
+    if (!/^https?:$/.test(url.protocol)) return null;
+    return new URL("/", url).toString();
+  } catch {
+    return null;
+  }
+};
+
+const formatDateTime = (value) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Fecha no disponible";
+  return date.toLocaleString("es-AR", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
 // Función para enviar email de vencimiento de membresía
 const sendMembershipExpirationEmail = async (userEmail, userName, planName, expirationDate) => {
+  const loginUrl = getFrontendLoginUrl();
+  if (!loginUrl) {
+    logEmailFailure("membership-expiration", EMAIL_ERROR_CODES.NOT_CONFIGURED);
+    return { success: false, error: EMAIL_ERROR_CODES.NOT_CONFIGURED };
+  }
   const mailOptions = {
     from: process.env.GMAIL_SENDER,
     to: userEmail,
@@ -79,9 +107,9 @@ const sendMembershipExpirationEmail = async (userEmail, userName, planName, expi
           </div>
 
           <div style="background: #f8f9fa; padding: 30px; border-radius: 0 0 10px 10px;">
-            <p>Hola <strong>${userName}</strong>,</p>
+            <p>Hola <strong>${escapeHtml(userName)}</strong>,</p>
 
-            <p>Queremos avisarte que tu plan <strong>${planName}</strong> vencerá el <strong>${new Date(`${String(expirationDate).slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: 'long', day: 'numeric' })}</strong>.</p>
+            <p>Queremos avisarte que tu plan <strong>${escapeHtml(planName)}</strong> vencerá el <strong>${formatDateTime(expirationDate)}</strong>.</p>
 
             <p style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; border-radius: 4px; color: #856404;">
               ⚠️ Una vez venza tu membresía, no podrás reservar nuevas clases hasta que adquieras un nuevo plan.
@@ -90,7 +118,7 @@ const sendMembershipExpirationEmail = async (userEmail, userName, planName, expi
             <p>Para renovar tu membresía o mejorar a un plan superior, ingresa a tu panel de usuario y ve a la sección "Mi Membresía".</p>
 
             <p style="text-align: center; margin-top: 30px;">
-              <a href="${process.env.APP_URL || 'http://localhost:3000'}" style="background: #667eea; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block;">
+              <a href="${loginUrl}" style="background: #667eea; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block;">
                 Ir a GymManager
               </a>
             </p>
@@ -124,6 +152,38 @@ const formatDate = (date) => {
   .toLocaleDateString("es-AR", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 };
 
+const buildTrialConversionEmail = ({ userEmail, userName, expirationDate }) => {
+  const loginUrl = getFrontendLoginUrl();
+  if (!loginUrl) return null;
+  return {
+    from: process.env.GMAIL_SENDER,
+    to: userEmail,
+    subject: "🏋️ ¿Te gustó la experiencia?",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <div style="background: linear-gradient(135deg, #f97316 0%, #c2410c 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
+          <h1 style="margin: 0;">¿Te gustó la experiencia?</h1>
+        </div>
+        <div style="background: #f8f9fa; padding: 30px; border-radius: 0 0 10px 10px;">
+          <p>Hola <strong>${escapeHtml(userName)}</strong>,</p>
+          <p>Tu Día de prueba venció el <strong>${formatDateTime(expirationDate)}</strong>.</p>
+          <p>Elegí una membresía paga para seguir reservando clases y entrenando con nosotros.</p>
+          <p style="text-align: center; margin-top: 30px;"><a href="${loginUrl}" style="background: #f97316; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block;">Ingresar a GymManager</a></p>
+        </div>
+      </div>
+    `,
+  };
+};
+
+const sendTrialConversionEmail = async (details) => {
+  const email = buildTrialConversionEmail(details);
+  if (!email) {
+    logEmailFailure("trial-conversion", EMAIL_ERROR_CODES.NOT_CONFIGURED);
+    return { success: false, error: EMAIL_ERROR_CODES.NOT_CONFIGURED };
+  }
+  return sendEmail(email, "trial-conversion");
+};
+
 const buildMembershipConfirmationEmail = ({ userEmail, userName, plan, startDate, expirationDate }) => {
   const planName = escapeHtml(plan.plan_type);
   const benefits = escapeHtml(plan.benefits || "Sin beneficios adicionales especificados");
@@ -148,8 +208,8 @@ const buildMembershipConfirmationEmail = ({ userEmail, userName, plan, startDate
           <p>Hola <strong>${escapeHtml(userName)}</strong>,</p>
           <p>Tu plan <strong>${planName}</strong> fue asignado correctamente.</p>
           <table style="width: 100%; border-collapse: collapse; background: white;">
-            <tr><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;"><strong>Inicio</strong></td><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${formatDate(startDate)}</td></tr>
-            <tr><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;"><strong>Vencimiento</strong></td><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${formatDate(expirationDate)}</td></tr>
+            <tr><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;"><strong>Inicio</strong></td><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${formatDateTime(startDate)}</td></tr>
+            <tr><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;"><strong>Vencimiento</strong></td><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${formatDateTime(expirationDate)}</td></tr>
             <tr><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;"><strong>Precio</strong></td><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${price}</td></tr>
             <tr><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;"><strong>Limite de reservas</strong></td><td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${escapeHtml(classLimit)}</td></tr>
             <tr><td style="padding: 10px;"><strong>Beneficios</strong></td><td style="padding: 10px;">${benefits}</td></tr>
@@ -203,6 +263,8 @@ module.exports = {
   buildClassCancellationEmail,
   sendClassCancellationEmail,
   sendMembershipExpirationEmail,
+  buildTrialConversionEmail,
+  sendTrialConversionEmail,
   buildMembershipConfirmationEmail,
   sendMembershipConfirmationEmail,
   EMAIL_ERROR_CODES,
@@ -210,4 +272,5 @@ module.exports = {
   buildRawEmail,
   createGmailClient,
   createEmailSender,
+  getFrontendLoginUrl,
 };
