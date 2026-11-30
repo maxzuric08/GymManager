@@ -8,7 +8,7 @@ const required = [
   "DEMO_ADMIN_USERNAME", "DEMO_ADMIN_PASSWORD",
   "DEMO_USER_USERNAME", "DEMO_USER_PASSWORD", "DEMO_USER_EMAIL", "DEMO_USER_DNI",
   "DEMO_MEMBER_USERNAME", "DEMO_MEMBER_PASSWORD", "DEMO_MEMBER_EMAIL", "DEMO_MEMBER_DNI",
-  "DEMO_INSTRUCTOR_USERNAME", "DEMO_INSTRUCTOR_PASSWORD",
+  "DEMO_INSTRUCTOR_USERNAME", "DEMO_INSTRUCTOR_PASSWORD", "DEMO_NOTIFICATION_EMAIL",
 ];
 
 function requiredEnvironment() {
@@ -234,8 +234,8 @@ async function seedDemo() {
     const userFixtures = [
       { key: "checkout", username: process.env.DEMO_USER_USERNAME, password: checkoutPassword, dni: process.env.DEMO_USER_DNI, email: process.env.DEMO_USER_EMAIL, firstName: "Socio", lastName: "Sin Plan", planId: null, expiration: null },
       { key: "active", username: process.env.DEMO_MEMBER_USERNAME, password: memberPassword, dni: process.env.DEMO_MEMBER_DNI, email: process.env.DEMO_MEMBER_EMAIL, firstName: "Socio", lastName: "Activo", planId: premiumPlanId, expiration: argentinaTimestamp(30) },
-      { key: "expiring", username: "demo.por-vencer", password: supportPassword, dni: "40111003", email: "por.vencer@example.invalid", firstName: "Bruno", lastName: "Por Vencer", planId: basicPlanId, expiration: argentinaTimestamp(3) },
-      { key: "expired", username: "demo.vencido", password: supportPassword, dni: "40111004", email: "vencido@example.invalid", firstName: "Elena", lastName: "Vencida", planId: basicPlanId, expiration: argentinaTimestamp(-2) },
+      { key: "expiring", username: "demo.por-vencer", password: supportPassword, dni: "40111003", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Bruno", lastName: "Por Vencer", planId: basicPlanId, expiration: argentinaTimestamp(1) },
+      { key: "expired", username: "demo.vencido", password: supportPassword, dni: "40111004", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Elena", lastName: "Vencida", planId: basicPlanId, expiration: argentinaTimestamp(-2) },
       ...[1, 2, 3, 4].map((n) => ({ key: `history${n}`, username: `demo.historia${n}`, password: supportPassword, dni: `4011100${4 + n}`, email: `historia${n}@example.invalid`, firstName: ["Tomás", "Camila", "Diego", "Julia"][n - 1], lastName: "Historia", planId: premiumPlanId, expiration: argentinaTimestamp(20) })),
     ];
     for (const fixture of userFixtures) users[fixture.key] = await upsertUser(client, { ...fixture, branchId, phone: `11111111${fixture.dni.slice(-1)}` });
@@ -271,7 +271,7 @@ async function seedDemo() {
     }
     await ensurePayment(client, { userId: users.active, planId: premiumPlanId, amount: 32000, expirationDays: 30, mpId: "demo-mp-approved-active", key: "demo-payment-active" });
     await ensurePayment(client, { userId: users.expired, planId: basicPlanId, amount: 18000, expirationDays: -2, mpId: "demo-mp-approved-expired", key: "demo-payment-expired" });
-    await ensureNotificationRun(client, { userId: users.expiring, expirationDays: 3, deliveryStatus: "sent", trigger: "manual" });
+    await ensureNotificationRun(client, { userId: users.expiring, expirationDays: 1, deliveryStatus: "sent", trigger: "manual" });
     await ensureNotificationRun(client, { userId: users.expired, expirationDays: -2, deliveryStatus: "failed", trigger: "scheduled" });
     await client.query(
       `UPDATE notifications SET message=$1,is_read=FALSE,priority='high' WHERE user_id=$2 AND notification_type='membership_expiration'`,

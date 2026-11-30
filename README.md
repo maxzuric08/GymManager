@@ -36,6 +36,7 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 | `DEMO_USER_USERNAME`, `DEMO_USER_PASSWORD`, `DEMO_USER_EMAIL`, `DEMO_USER_DNI` | Socio privado sin membresía, destinado al checkout sandbox. |
 | `DEMO_MEMBER_USERNAME`, `DEMO_MEMBER_PASSWORD`, `DEMO_MEMBER_EMAIL`, `DEMO_MEMBER_DNI` | Socio privado con plan activo y una reserva para mostrar el dashboard poblado. |
 | `DEMO_INSTRUCTOR_USERNAME`, `DEMO_INSTRUCTOR_PASSWORD` | Cuenta privada del instructor activo para demostrar historial y asistencia. |
+| `DEMO_NOTIFICATION_EMAIL` | Buzón de prueba controlado por el equipo que recibe los recordatorios de vencimiento del escenario demo. |
 | `DB_SSL` | Definila en `true` únicamente si la URL de PostgreSQL elegida exige TLS. |
 
 `VITE_API_URL` es la única variable del frontend y debe contener la URL pública
@@ -79,10 +80,12 @@ de evidencia.
    privados configurados en Render. Para repetirlo de forma intencional, usá
    la Shell de Render y ejecutá `npm run db:seed-demo`.
 
-El seed de Render requiere también `DEMO_INSTRUCTOR_USERNAME` y
-`DEMO_INSTRUCTOR_PASSWORD`. No asignes valores de muestra a estas variables:
-la documentación identifica el rol y los nombres de variables, pero las
-credenciales reales permanecen únicamente en el dashboard de Render.
+El seed de Render requiere también `DEMO_INSTRUCTOR_USERNAME`,
+`DEMO_INSTRUCTOR_PASSWORD` y `DEMO_NOTIFICATION_EMAIL`. Este último debe ser
+un buzón de prueba que controle el equipo; el socio demo por vencer vence al
+día siguiente para que el recordatorio manual pueda entregarse. No asignes
+valores de muestra a estas variables: las credenciales y direcciones reales
+permanecen únicamente en el dashboard de Render.
 
 Para rollback, seleccioná el último deploy saludable de cada servicio en
 Render y hacé **Rollback**. La base de datos es persistente: no se elimina ni

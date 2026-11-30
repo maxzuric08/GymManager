@@ -54,7 +54,7 @@ BEGIN
     FOR definition IN SELECT * FROM (VALUES
       ('socio.sin-plan',NULL::text,'Sofía','Sin Plan','40111001','sin.plan@example.invalid',NULL::integer),
       ('socio.activo','premium','Paula','Activa','40111002','activa@example.invalid',30),
-      ('socio.por-vencer','basic','Bruno','Por Vencer','40111003','por.vencer@example.invalid',3),
+      ('socio.por-vencer','basic','Bruno','Por Vencer','40111003','por.vencer@example.invalid',1),
       ('socio.vencido','basic','Elena','Vencida','40111004','vencido@example.invalid',-2),
       ('socio.historia1','premium','Tomás','Historia','40111005','historia1@example.invalid',20),
       ('socio.historia2','premium','Camila','Historia','40111006','historia2@example.invalid',20),
@@ -152,7 +152,7 @@ BEGIN
 
     -- Dos corridas de recordatorios visibles, sin generar envíos reales.
     FOR definition IN SELECT * FROM (VALUES
-      ('socio.por-vencer','sent','manual',3),('socio.vencido','failed','scheduled',-2)
+      ('socio.por-vencer','sent','manual',1),('socio.vencido','failed','scheduled',-2)
     ) AS d(username,delivery_status,trigger,expiration_days) LOOP
       SELECT users.user_id INTO v_delivery_user_id FROM users WHERE username=definition.username;
       SELECT r.notification_run_id INTO v_reminder_run_id FROM membership_notification_runs r JOIN membership_notification_deliveries d ON d.notification_run_id=r.notification_run_id
