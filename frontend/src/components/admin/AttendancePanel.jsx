@@ -228,6 +228,7 @@ export default function AttendancePanel() {
                       <span style={styles.studentMeta}>DNI {student.dni} · {student.username}</span>
                     </div>
                     <select
+                      aria-label={`Asistencia de ${student.first_name} ${student.last_name}`}
                       value={student.attendance_status}
                       onChange={(e) => updateStudent(student.booking_id, "attendance_status", e.target.value)}
                       style={styles.statusSelect}
@@ -238,6 +239,7 @@ export default function AttendancePanel() {
                       ))}
                     </select>
                     <input
+                      aria-label={`Nota sobre ${student.first_name} ${student.last_name}`}
                       value={student.notes}
                       onChange={(e) => updateStudent(student.booking_id, "notes", e.target.value)}
                       placeholder="Nota opcional"

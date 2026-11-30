@@ -4,6 +4,7 @@ import MembershipPanel from "../components/user/MembershipPanel";
 import RecommendationsPanel from "../components/user/RecommendationsPanel";
 import Modal from "../components/Modal";
 import EmptyState from "../components/EmptyState";
+import FormField from "../components/FormField";
 import MemberSummary from "../components/user/MemberSummary";
 import {
   getPlansRequest,
@@ -35,6 +36,7 @@ export default function UserDashboard() {
 
   const [medicalCertificate, setMedicalCertificate] = useState(null);
   const [medicalFile, setMedicalFile] = useState(null);
+  const [medicalFileError, setMedicalFileError] = useState("");
   const [uploadingMedicalCertificate, setUploadingMedicalCertificate] = useState(false);
   const [myPayments, setMyPayments] = useState([]);
   const [membership, setMembership] = useState(null);
@@ -184,9 +186,10 @@ export default function UserDashboard() {
     if (uploadingMedicalCertificate) return;
 
     if (!medicalFile) {
-      setError("Selecciona un archivo.");
+      setMedicalFileError("Elegí el archivo del apto médico antes de enviarlo.");
       return;
     }
+    setMedicalFileError("");
 
     try {
       setUploadingMedicalCertificate(true);
@@ -529,13 +532,15 @@ export default function UserDashboard() {
                       {medicalCertificate?.status === "rejected" ? "Enviar nuevo apto" : "Subir nuevo apto"}
                     </h3>
 
-                    <input
-                        type="file"
-                        accept=".pdf,image/png,image/jpeg,image/webp"
-                        disabled={uploadingMedicalCertificate}
-                        onChange={(e) => setMedicalFile(e.target.files[0] || null)}
-                        style={styles.input}
-                    />
+                    <FormField id="medical-certificate-file" label="Archivo del apto médico" required help="PDF, JPG, PNG o WebP de hasta 5 MB. Lo revisa el gimnasio antes de habilitarte a reservar." error={medicalFileError}>
+                        <input
+                            type="file"
+                            accept=".pdf,image/png,image/jpeg,image/webp"
+                            disabled={uploadingMedicalCertificate}
+                            onChange={(e) => { setMedicalFile(e.target.files[0] || null); setMedicalFileError(""); }}
+                            style={styles.input}
+                        />
+                    </FormField>
 
                     <button
                         type="submit"

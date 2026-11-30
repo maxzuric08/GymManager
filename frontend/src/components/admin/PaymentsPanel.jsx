@@ -128,6 +128,7 @@ export default function PaymentsPanel() {
       <div style={styles.searchRow}>
         <input
           type="text"
+          aria-label="Buscar pagos por nombre de usuario"
           placeholder="Buscar por usuario..."
           value={filterUser}
           onChange={(e) => setFilterUser(e.target.value)}

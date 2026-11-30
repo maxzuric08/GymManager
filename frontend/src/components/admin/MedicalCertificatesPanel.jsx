@@ -6,6 +6,7 @@ import {
     openMedicalCertificateFile,
 } from "../../services/api";
 import EmptyState from "../EmptyState";
+import FormField from "../FormField";
 
 export default function MedicalCertificatesPanel() {
     const [certificates, setCertificates] = useState([]);
@@ -14,6 +15,7 @@ export default function MedicalCertificatesPanel() {
     const [message, setMessage] = useState("");
     const [rejectingId, setRejectingId] = useState(null);
     const [rejectionReason, setRejectionReason] = useState("");
+    const [rejectionError, setRejectionError] = useState("");
     const [reviewingId, setReviewingId] = useState(null);
 
     const fetchCertificates = useCallback(async () => {
@@ -48,9 +50,10 @@ export default function MedicalCertificatesPanel() {
     const handleReject = async (id) => {
         if (reviewingId !== null) return;
         if (!rejectionReason.trim()) {
-            setError("Indica el motivo del rechazo");
+            setRejectionError("Indicá el motivo del rechazo para poder rechazar el apto.");
             return;
         }
+        setRejectionError("");
 
         try {
             setReviewingId(id);
@@ -78,16 +81,18 @@ export default function MedicalCertificatesPanel() {
             <div style={styles.headerRow}>
                 <h2>Solicitudes de Aptos Medicos</h2>
 
-                <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    style={styles.select}
-                >
-                    <option value="">Todos</option>
-                    <option value="pending">Pendientes</option>
-                    <option value="approved">Aprobados</option>
-                    <option value="rejected">Rechazados</option>
-                </select>
+                <FormField id="certificate-status-filter" label="Estado de la solicitud">
+                    <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        style={styles.select}
+                    >
+                        <option value="">Todos</option>
+                        <option value="pending">Pendientes</option>
+                        <option value="approved">Aprobados</option>
+                        <option value="rejected">Rechazados</option>
+                    </select>
+                </FormField>
             </div>
 
             {message && <p style={styles.success}>{message}</p>}
@@ -167,21 +172,24 @@ export default function MedicalCertificatesPanel() {
 
             {rejectingId && (
                 <div style={styles.modalOverlay}>
-                    <div style={styles.modal}>
-                        <h3>Rechazar apto medico</h3>
+                    <div style={styles.modal} role="dialog" aria-modal="true" aria-labelledby="reject-certificate-title">
+                        <h3 id="reject-certificate-title">Rechazar apto medico</h3>
 
-                        <textarea
-                            value={rejectionReason}
-                            onChange={(e) => setRejectionReason(e.target.value)}
-                            placeholder="Motivo del rechazo"
-                            style={styles.textarea}
-                        />
+                        <FormField id="rejection-reason" label="Motivo del rechazo" required help="El socio ve este motivo y puede subir un nuevo apto." error={rejectionError}>
+                            <textarea
+                                value={rejectionReason}
+                                onChange={(e) => { setRejectionReason(e.target.value); setRejectionError(""); }}
+                                placeholder="Ej.: El documento no es legible"
+                                style={styles.textarea}
+                            />
+                        </FormField>
 
                         <div style={styles.modalActions}>
                             <button
                                 onClick={() => {
                                     setRejectingId(null);
                                     setRejectionReason("");
+                                    setRejectionError("");
                                 }}
                                 style={styles.cancelBtn}
                             >

@@ -268,6 +268,9 @@ export default function InstructorDashboard() {
                 setAvailabilityDraft(savedAvailability);
                 setEditingAvailability(false);
               }} style={styles.cancelAvailBtn}>Cancelar</button>
+              <small style={{ flexBasis: "100%", color: "#64748b" }}>
+                Solo se te pueden asignar clases dentro de este horario. La hora de fin tiene que ser posterior a la de inicio.
+              </small>
             </div>
           )}
         </div>
@@ -457,6 +460,7 @@ export default function InstructorDashboard() {
                         <td style={styles.mtd}>{student.dni || "-"}</td>
                         <td style={styles.mtd}>
                           <select
+                            aria-label={`Asistencia de ${student.first_name} ${student.last_name}`}
                             value={attendanceData[student.booking_id]?.status || ""}
                             onChange={(e) => setAttendanceData((prev) => ({ ...prev, [student.booking_id]: { ...prev[student.booking_id], status: e.target.value } }))}
                             style={{ padding: "4px 8px", borderRadius: "6px", border: "1px solid #ccc", fontWeight: "bold", color: STATUS_LABELS[attendanceData[student.booking_id]?.status]?.color || "#64748b" }}
@@ -469,6 +473,7 @@ export default function InstructorDashboard() {
                         </td>
                         <td style={styles.mtd}>
                           <input
+                            aria-label={`Observaciones sobre ${student.first_name} ${student.last_name}`}
                             placeholder="Observaciones (opcional)"
                             value={attendanceData[student.booking_id]?.notes || ""}
                             onChange={(e) => setAttendanceData((prev) => ({ ...prev, [student.booking_id]: { ...prev[student.booking_id], notes: e.target.value } }))}
