@@ -6,7 +6,11 @@ const {
   calculateExpirationDate,
 } = require("../src/services/membership.service");
 const { buildMembershipConfirmationEmail } = require("../src/services/emailService");
-const { processPayment } = require("../src/controllers/payments.controllers");
+const {
+  processPayment,
+  getCheckoutUrl,
+  hasLegacySandboxCheckoutUrl,
+} = require("../src/controllers/payments.controllers");
 
 const plan = {
   plan_id: 3,
@@ -72,8 +76,22 @@ test("el email de confirmacion formatea fechas devueltas por PostgreSQL", () => 
   assert.match(email.html, /25 de febrero de 2026/);
 });
 
-function paymentDependencies({ status = "approved", processedAt = null } = {}) {
+test("usa el checkout Sandbox con credenciales de prueba", () => {
+  const preference = {
+    init_point: "https://www.mercadopago.com.ar/checkout/live",
+    sandbox_init_point: "https://sandbox.mercadopago.com.ar/checkout/test",
+  };
+
+  assert.equal(getCheckoutUrl(preference, "TEST-access-token"), preference.sandbox_init_point);
+  assert.equal(getCheckoutUrl(preference, "APP_USR-access-token"), preference.init_point);
+  assert.equal(hasLegacySandboxCheckoutUrl(preference.init_point, "TEST-access-token"), true);
+  assert.equal(hasLegacySandboxCheckoutUrl(preference.sandbox_init_point, "TEST-access-token"), false);
+  assert.equal(hasLegacySandboxCheckoutUrl(preference.init_point, "APP_USR-access-token"), false);
+});
+
+function paymentDependencies({ status = "approved", processedAt: initialProcessedAt = null } = {}) {
   const queries = [];
+  let processedAt = initialProcessedAt;
   const client = {
     async query(sql, params = []) {
       queries.push({ sql, params });
@@ -105,6 +123,9 @@ function paymentDependencies({ status = "approved", processedAt = null } = {}) {
             plan_expiration_date: params[1],
           }],
         };
+      }
+      if (sql.includes("UPDATE payments SET expiry_date")) {
+        processedAt = "2026-01-25T10:00:00Z";
       }
       return { rows: [] };
     },
@@ -142,6 +163,22 @@ test("un pago aprobado confirma una sola vez la membresia", async () => {
   assert.equal(fixture.notifications.length, 1);
   assert.equal(fixture.notifications[0].user.email, "ana@example.com");
   assert.ok(fixture.queries.some(({ sql }) => sql.includes("processed_at = CURRENT_TIMESTAMP")));
+});
+
+test("un webhook aprobado repetido no duplica el pago ni extiende la membresia", async () => {
+  const fixture = paymentDependencies();
+
+  await processPayment("mp-1", fixture.dependencies);
+  await processPayment("mp-1", fixture.dependencies);
+
+  const membershipUpdates = fixture.queries.filter(({ sql }) => sql.includes("UPDATE users"));
+  const processedUpdates = fixture.queries.filter(({ sql }) => sql.includes("UPDATE payments SET expiry_date"));
+  const paymentInserts = fixture.queries.filter(({ sql }) => sql.includes("INSERT INTO payments"));
+
+  assert.equal(membershipUpdates.length, 1);
+  assert.equal(processedUpdates.length, 1);
+  assert.equal(paymentInserts.length, 0);
+  assert.equal(fixture.notifications.length, 1);
 });
 
 test("pagos no aprobados o ya procesados no envian confirmacion", async () => {
