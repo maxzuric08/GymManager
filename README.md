@@ -26,7 +26,8 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 | Variable | Uso |
 | --- | --- |
 | `FRONTEND_URL`, `APP_URL`, `CORS_ORIGINS` | URL pública del sitio frontend. `CORS_ORIGINS` puede contener varios orígenes separados por coma. |
-| `MEMBERSHIP_EXPIRATION_REMINDER_WINDOW_MINUTES` | Minutos de aviso previo de vencimiento; el valor predeterminado es `15`. |
+| `MEMBERSHIP_EXPIRATION_REMINDER_WINDOW_MINUTES` | Minutos de aviso previo para planes normales; el valor predeterminado es `1440` (24 h). |
+| `TRIAL_EXPIRATION_REMINDER_WINDOW_MINUTES` | Minutos de aviso previo para el Día de prueba; el valor predeterminado es `15`. |
 | `BACKEND_PUBLIC_URL` | URL pública de la API; se usa para el webhook de Mercado Pago. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GMAIL_SENDER` | Credenciales OAuth y cuenta Gmail autorizada para las notificaciones. |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Credenciales **sandbox** y secreto del webhook de Mercado Pago. |

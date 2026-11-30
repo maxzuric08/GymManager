@@ -4,6 +4,7 @@ const {
   EMAIL_DELIVERY_FAILED_MESSAGE,
   getExpirationWindow,
   getReminderWindowMinutes,
+  getTrialReminderWindowMinutes,
   listMembershipExpirationNotificationRuns,
   runMembershipExpirationNotifications,
 } = require("../src/controllers/notifications.controllers");
@@ -19,7 +20,7 @@ function notificationDb({ reminders = [], trials = [], claim = true, sendFails =
     query: async (sql, params = []) => {
       calls.push({ sql, params });
       if (/INSERT INTO membership_notification_runs/.test(sql)) return { rows: [{ notification_run_id: 8 }] };
-      if (/p\.is_trial = TRUE/.test(sql)) return { rows: trials };
+      if (/AND p\.is_trial = TRUE/.test(sql)) return { rows: trials };
       if (/plan_expiration_date > \$1/.test(sql)) return { rows: reminders };
       if (/INSERT INTO membership_notification_deliveries/.test(sql)) return { rows: claim ? [{ membership_notification_delivery_id: 22 }] : [] };
       return { rows: [], rowCount: sendFails ? 0 : 1 };
@@ -27,11 +28,12 @@ function notificationDb({ reminders = [], trials = [], claim = true, sendFails =
   };
 }
 
-test("usa una ventana configurable de 15 minutos por defecto", () => {
-  assert.equal(getReminderWindowMinutes(undefined), 15);
+test("usa ventanas separadas para planes normales y el trial", () => {
+  assert.equal(getReminderWindowMinutes(undefined), 1440);
   assert.equal(getReminderWindowMinutes("5"), 5);
-  assert.deepEqual(getExpirationWindow(new Date("2026-11-15T12:00:00Z"), 15), {
-    startsAt: "2026-11-15T12:00:00.000Z", endsAt: "2026-11-15T12:15:00.000Z",
+  assert.equal(getTrialReminderWindowMinutes(undefined), 15);
+  assert.deepEqual(getExpirationWindow(new Date("2026-11-15T12:00:00Z"), 1440, 15), {
+    startsAt: "2026-11-15T12:00:00.000Z", endsAt: "2026-11-16T12:00:00.000Z", trialEndsAt: "2026-11-15T12:15:00.000Z",
   });
 });
 
@@ -75,12 +77,20 @@ test("registra fallos de correo sin exponer el proveedor", async () => {
   assert.deepEqual(failedUpdate.params, [22, EMAIL_DELIVERY_FAILED_MESSAGE]);
 });
 
-test("registra tareas cada 15 minutos en horario de Argentina sin solapamiento", () => {
+test("notifica y recién después limpia vencimientos en una única tarea", async () => {
   const schedules = [];
-  initializeScheduledTasks({ cronClient: { schedule: (...args) => schedules.push(args) }, db: { query: async () => ({ rowCount: 0 }) }, runNotifications: async () => ({ success: true, sent: 0, failed: 0, skipped: 0 }) });
+  const events = [];
+  initializeScheduledTasks({
+    cronClient: { schedule: (...args) => schedules.push(args) },
+    db: {},
+    runNotifications: async () => { events.push("notify"); return { success: true, sent: 0, failed: 0, skipped: 0 }; },
+    expire: async () => { events.push("expire"); return 1; },
+  });
   assert.equal(schedules[0][0], "*/15 * * * *");
-  assert.equal(schedules[1][0], "*/15 * * * *");
+  assert.equal(schedules.length, 1);
   assert.deepEqual(schedules[0][2], { timezone: "America/Argentina/Buenos_Aires", noOverlap: true });
+  await schedules[0][1]();
+  assert.deepEqual(events, ["notify", "expire"]);
 });
 
 test("el endpoint administrativo devuelve auditoría sanitizada", async () => {

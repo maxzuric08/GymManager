@@ -7,7 +7,8 @@ const {
 
 const MEMBERSHIP_EXPIRATION_NOTIFICATION = "membership_expiration";
 const TRIAL_CONVERSION_NOTIFICATION = "trial_conversion";
-const DEFAULT_REMINDER_WINDOW_MINUTES = 15;
+const DEFAULT_REMINDER_WINDOW_MINUTES = 1440;
+const DEFAULT_TRIAL_REMINDER_WINDOW_MINUTES = 15;
 const EMAIL_DELIVERY_FAILED_MESSAGE = "No se pudo enviar el correo.";
 const EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE = "El servicio de correo no está configurado.";
 const NOTIFICATION_RUN_FAILED_MESSAGE = "No se pudieron procesar las notificaciones de membresía.";
@@ -16,17 +17,28 @@ const getSafeEmailErrorMessage = (code) => code === EMAIL_ERROR_CODES.NOT_CONFIG
   ? EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE
   : EMAIL_DELIVERY_FAILED_MESSAGE;
 
-const getReminderWindowMinutes = (value = process.env.MEMBERSHIP_EXPIRATION_REMINDER_WINDOW_MINUTES) => {
+const getWindowMinutes = (value, fallback) => {
   const parsed = Number.parseInt(value, 10);
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 1440
     ? parsed
-    : DEFAULT_REMINDER_WINDOW_MINUTES;
+    : fallback;
 };
 
-const getExpirationWindow = (now = new Date(), minutes = getReminderWindowMinutes()) => {
+const getReminderWindowMinutes = (value = process.env.MEMBERSHIP_EXPIRATION_REMINDER_WINDOW_MINUTES) =>
+  getWindowMinutes(value, DEFAULT_REMINDER_WINDOW_MINUTES);
+
+const getTrialReminderWindowMinutes = (value = process.env.TRIAL_EXPIRATION_REMINDER_WINDOW_MINUTES) =>
+  getWindowMinutes(value, DEFAULT_TRIAL_REMINDER_WINDOW_MINUTES);
+
+const getExpirationWindow = (
+  now = new Date(),
+  minutes = getReminderWindowMinutes(),
+  trialMinutes = getTrialReminderWindowMinutes(),
+) => {
   const startsAt = new Date(now);
   const endsAt = new Date(startsAt.getTime() + minutes * 60 * 1000);
-  return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() };
+  const trialEndsAt = new Date(startsAt.getTime() + trialMinutes * 60 * 1000);
+  return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), trialEndsAt: trialEndsAt.toISOString() };
 };
 
 const sanitizeNotificationRun = (run) => ({
@@ -37,15 +49,19 @@ const sanitizeNotificationRun = (run) => ({
     : run.failures,
 });
 
-const getEligibleMemberships = async (db, { startsAt, endsAt }) => {
+const getEligibleMemberships = async (db, { startsAt, endsAt, trialEndsAt }) => {
   const result = await db.query(
     `SELECT u.user_id, u.first_name, u.email, u.plan_expiration_date, p.plan_type
        FROM users u JOIN plans p ON u.plan_id = p.plan_id
       WHERE u.user_status = 'active' AND u.plan_id IS NOT NULL
-        AND u.plan_expiration_date > $1 AND u.plan_expiration_date <= $2
+        AND u.plan_expiration_date > $1
+        AND (
+          (p.is_trial = FALSE AND u.plan_expiration_date <= $2)
+          OR (p.is_trial = TRUE AND u.plan_expiration_date <= $3)
+        )
         AND u.email IS NOT NULL AND BTRIM(u.email) <> ''
       ORDER BY u.user_id ASC`,
-    [startsAt, endsAt]
+    [startsAt, endsAt, trialEndsAt]
   );
   return result.rows;
 };
@@ -117,8 +133,9 @@ const runMembershipExpirationNotifications = async ({
   trigger = "scheduled",
   now = new Date(),
   reminderWindowMinutes = getReminderWindowMinutes(),
+  trialReminderWindowMinutes = getTrialReminderWindowMinutes(),
 } = {}) => {
-  const window = getExpirationWindow(now, reminderWindowMinutes);
+  const window = getExpirationWindow(now, reminderWindowMinutes, trialReminderWindowMinutes);
   let runId = null;
   let processed = 0;
   let sent = 0;
@@ -210,10 +227,12 @@ module.exports = {
   MEMBERSHIP_EXPIRATION_NOTIFICATION,
   TRIAL_CONVERSION_NOTIFICATION,
   DEFAULT_REMINDER_WINDOW_MINUTES,
+  DEFAULT_TRIAL_REMINDER_WINDOW_MINUTES,
   EMAIL_DELIVERY_FAILED_MESSAGE,
   EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE,
   NOTIFICATION_RUN_FAILED_MESSAGE,
   getReminderWindowMinutes,
+  getTrialReminderWindowMinutes,
   getExpirationWindow,
   getEligibleMemberships,
   getExpiredTrialMemberships,
