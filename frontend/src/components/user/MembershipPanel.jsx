@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
+import PlanComparison from "../PlanComparison";
 import EmptyState from "../EmptyState";
 import { createCheckoutRequest, getMyPaymentsRequest } from "../../services/api";
 
@@ -164,6 +165,9 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
               <p style={styles.price}>{money.format(plan.cost)}</p>
               <p style={styles.muted}>{plan.duration || `${plan.duration_value} ${plan.duration_unit}`}</p>
               <p style={styles.limit}>{describeLimit(plan.class_limit)}</p>
+              <p style={plan.includes_premium ? styles.premiumIncluded : styles.premiumExcluded}>
+                {plan.includes_premium ? "✓ Incluye clases premium" : "Solo clases estándar"}
+              </p>
               <p>{plan.benefits}</p>
               <button
                 type="button"
@@ -177,6 +181,8 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
           );
         })}
       </div>
+
+      <PlanComparison plans={plans} currentPlanId={hasActivePlan ? membership.plan_id : null} />
 
       {data?.payments?.length > 0 && (
         <section style={styles.payments}>
@@ -234,6 +240,8 @@ const styles = {
   eyebrow: { margin: 0, color: "#64748b", fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase" },
   heading: { margin: "0.35rem 0", color: "#0f172a" },
   muted: { color: "#64748b" },
+  premiumIncluded: { margin: "4px 0", fontWeight: 600, color: "#92400e", fontSize: "0.9rem" },
+  premiumExcluded: { margin: "4px 0", color: "#64748b", fontSize: "0.9rem" },
   limit: { margin: "4px 0", fontWeight: 600, color: "#0f766e", fontSize: "0.9rem" },
   expiryWarning: { margin: "8px 0 0", color: "#92400e", background: "#fef3c7", padding: "6px 10px", borderRadius: "6px", fontSize: "0.88rem", fontWeight: 600 },
   notice: { maxWidth: "420px", margin: 0, color: "#475569" },

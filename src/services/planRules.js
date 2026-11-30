@@ -7,6 +7,12 @@
 //   - entero >= 1         -> máximo de reservas futuras activas simultáneas.
 //   - 0 y negativos no se admiten (un plan que no permite reservar no tiene sentido).
 // Cancelar una reserva libera un lugar del límite.
+//
+// Clases premium (includes_premium):
+//   - false (por defecto) -> el plan solo permite reservar clases estándar.
+//   - true                -> el plan también permite reservar clases premium.
+// Las clases estándar están disponibles para todos los planes. La regla se
+// valida en el backend al reservar; el frontend solo la explica.
 
 const DURATION_UNITS = {
   minutes: { label: "minuto(s)", max: 1440 },
@@ -26,6 +32,16 @@ function parseInteger(value) {
   if (typeof value === "number") return Number.isInteger(value) ? value : NaN;
   const text = String(value).trim();
   return /^-?\d+$/.test(text) ? Number(text) : NaN;
+}
+
+// Acepta true/false (o "true"/"false"). Devuelve null si el valor no vino y
+// undefined si vino pero no es un booleano válido.
+function parseBooleanFlag(value) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value === "boolean") return value;
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return undefined;
 }
 
 function formatDurationLabel(value, unit) {
@@ -81,6 +97,11 @@ function validatePlanInput(body = {}, { partialStatus = false } = {}) {
     return { error: `Los beneficios no pueden superar ${MAX_BENEFITS_LENGTH} caracteres`, field: "benefits" };
   }
 
+  const includesPremium = parseBooleanFlag(body.includes_premium);
+  if (includesPremium === undefined) {
+    return { error: "Indicá si el plan incluye clases premium (sí o no)", field: "includes_premium" };
+  }
+
   let status = "active";
   if (!partialStatus && !isBlank(body.status)) {
     status = String(body.status).trim();
@@ -95,6 +116,8 @@ function validatePlanInput(body = {}, { partialStatus = false } = {}) {
       duration_value: durationValue,
       duration_unit: unit,
       class_limit: classLimit,
+      // null = no vino en el pedido: al crear queda en false y al editar se conserva.
+      includes_premium: includesPremium,
       benefits,
       status,
     },
@@ -105,5 +128,6 @@ module.exports = {
   DURATION_UNITS,
   describeClassLimit,
   formatDurationLabel,
+  parseBooleanFlag,
   validatePlanInput,
 };

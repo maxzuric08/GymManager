@@ -64,9 +64,17 @@ const initializeDatabase = async (db = pool) => {
       ALTER TABLE plans
       ADD COLUMN IF NOT EXISTS duration_value INTEGER DEFAULT 1,
       ADD COLUMN IF NOT EXISTS duration_unit VARCHAR(20) DEFAULT 'months',
-      ADD COLUMN IF NOT EXISTS is_trial BOOLEAN NOT NULL DEFAULT FALSE;
+      ADD COLUMN IF NOT EXISTS is_trial BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS includes_premium BOOLEAN NOT NULL DEFAULT FALSE;
     `);
     console.log("✓ duration_value and duration_unit columns added to plans");
+
+    // Clases estándar por defecto: las existentes siguen disponibles para todos los planes.
+    await db.query(`
+      ALTER TABLE classes
+      ADD COLUMN IF NOT EXISTS is_premium BOOLEAN NOT NULL DEFAULT FALSE;
+    `);
+    console.log("✓ is_premium column added to classes");
 
     // Add status column to instructors table
     await db.query(`

@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS plans (
     status VARCHAR(20) DEFAULT 'active',
     duration_value INTEGER DEFAULT 1,
     duration_unit VARCHAR(20) DEFAULT 'months',
-    is_trial BOOLEAN NOT NULL DEFAULT FALSE
+    is_trial BOOLEAN NOT NULL DEFAULT FALSE,
+    includes_premium BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 -- Sedes
@@ -72,7 +73,8 @@ CREATE TABLE IF NOT EXISTS classes (
     start_time TIME,
     end_time TIME,
     class_date DATE,
-    status VARCHAR(20) DEFAULT 'scheduled'
+    status VARCHAR(20) DEFAULT 'scheduled',
+    is_premium BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 -- Reserva

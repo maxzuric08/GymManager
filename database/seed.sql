@@ -15,6 +15,11 @@ DECLARE
     demo_user_id INTEGER;
     spinning_class_id INTEGER;
     existing_booking_id INTEGER;
+    basic_plan_id INTEGER;
+    premium_plan_id INTEGER;
+    premium_class_instructor_id INTEGER;
+    member_username TEXT;
+    member_plan_id INTEGER;
 BEGIN
     INSERT INTO administrators (
         username, password, hierarchy, first_name, last_name, email, phone
@@ -52,6 +57,19 @@ BEGIN
     INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, is_trial)
     SELECT 'Día de prueba', 0, '15 minuto(s)', 'Probá GymManager durante 15 minutos', 20, 'active', 15, 'minutes', TRUE
     WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plan_type = 'Día de prueba');
+
+    -- Planes con reglas diferenciadas: Básico solo reserva clases estándar y
+    -- Premium también clases premium.
+    INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium)
+    SELECT 'Básico', 15000, '1 mes(es)', 'Clases estándar, hasta 8 reservas a la vez', 8, 'active', 1, 'months', FALSE
+    WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plan_type = 'Básico');
+
+    INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium)
+    SELECT 'Premium', 28000, '1 mes(es)', 'Todas las clases, incluidas las premium, sin límite de reservas', NULL, 'active', 1, 'months', TRUE
+    WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plan_type = 'Premium');
+
+    SELECT plan_id INTO basic_plan_id FROM plans WHERE plan_type = 'Básico' ORDER BY plan_id LIMIT 1;
+    SELECT plan_id INTO premium_plan_id FROM plans WHERE plan_type = 'Premium' ORDER BY plan_id LIMIT 1;
 
     SELECT plan_id
       INTO demo_plan_id
@@ -157,6 +175,45 @@ BEGIN
          WHERE instructor_id = yoga_instructor_id AND class_name = 'Yoga Integral'
            AND class_date = argentina_today - 7 AND start_time = '09:00'::time AND end_time = '10:00'::time
     );
+
+    -- Clase premium futura para comprobar la regla de plan.
+    SELECT instructor_id INTO premium_class_instructor_id FROM instructors WHERE username = 'valentina.funcional';
+
+    INSERT INTO classes (instructor_id, branch_id, class_name, capacity, start_time, end_time, class_date, status, is_premium)
+    SELECT premium_class_instructor_id, demo_branch_id, 'Spinning Premium', 10, '20:00', '21:00', argentina_today + 4, 'active', TRUE
+    WHERE NOT EXISTS (
+        SELECT 1 FROM classes
+         WHERE instructor_id = premium_class_instructor_id AND class_name = 'Spinning Premium'
+           AND class_date = argentina_today + 4 AND start_time = '20:00'::time AND end_time = '21:00'::time
+    );
+
+    -- Dos socios con apto aprobado y planes distintos para mostrar la regla.
+    FOREACH member_username IN ARRAY ARRAY['socio.basico', 'socio.premium'] LOOP
+        member_plan_id := CASE member_username WHEN 'socio.premium' THEN premium_plan_id ELSE basic_plan_id END;
+
+        INSERT INTO users (
+            branch_id, plan_id, username, password, dni, first_name, last_name,
+            email, phone, birth_date, user_status, plan_expiration_date
+        )
+        VALUES (
+            demo_branch_id, member_plan_id, member_username, demo_password_hash,
+            CASE member_username WHEN 'socio.premium' THEN '40111222' ELSE '40111111' END,
+            CASE member_username WHEN 'socio.premium' THEN 'Paula' ELSE 'Bruno' END,
+            CASE member_username WHEN 'socio.premium' THEN 'Premium' ELSE 'Básico' END,
+            member_username || '@example.invalid', '111111116', '1992-03-15', 'active', argentina_today + 30
+        )
+        ON CONFLICT (username) DO UPDATE
+        SET plan_id = EXCLUDED.plan_id,
+            password = EXCLUDED.password,
+            user_status = EXCLUDED.user_status,
+            plan_expiration_date = EXCLUDED.plan_expiration_date;
+
+        INSERT INTO medical_certificates (user_id, file_name, mime_type, file_data, status, reviewed_at)
+        SELECT u.user_id, 'apto-demo.pdf', 'application/pdf', 'demo'::bytea, 'approved', CURRENT_TIMESTAMP
+          FROM users u
+         WHERE u.username = member_username
+           AND NOT EXISTS (SELECT 1 FROM medical_certificates m WHERE m.user_id = u.user_id AND m.status = 'approved');
+    END LOOP;
 
     SELECT class_id
       INTO spinning_class_id

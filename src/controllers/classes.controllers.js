@@ -1,6 +1,7 @@
 const pool = require("../db");
 const { getArgentinaDate, getArgentinaTimeShort } = require("../utils/argentinaTime");
 const { sendClassCancellationEmail } = require("../services/emailService");
+const { parseBooleanFlag } = require("../services/planRules");
 
 const ARGENTINA_SQL_DATE = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::date";
 const ARGENTINA_SQL_TIME = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::time";
@@ -125,7 +126,10 @@ function validateRecurrence({ frequency, weekdays, start_date, end_date }) {
   return null;
 }
 
-function validateClassFields({ instructor_id, branch_id, class_name, capacity }) {
+// Una clase es estándar (false, por defecto) o premium (true). Si el pedido no
+// trae el campo, al crear queda estándar y al editar se conserva el valor actual.
+function validateClassFields({ instructor_id, branch_id, class_name, capacity, is_premium }) {
+  if (parseBooleanFlag(is_premium) === undefined) return "Indicá si la clase es premium o estándar";
   if (!instructor_id) return "Debes seleccionar un instructor";
   if (!branch_id) return "Debes seleccionar una sucursal";
   if (!class_name || !class_name.trim()) return "Debes ingresar un nombre para la clase";
@@ -211,9 +215,9 @@ const getClasses = async (req, res) => {
 };
 
 const saveClass = async (req, res, classId = null) => {
-  const { instructor_id, branch_id, class_name, capacity, start_time, end_time, class_date, status } = req.body;
+  const { instructor_id, branch_id, class_name, capacity, start_time, end_time, class_date, status, is_premium } = req.body;
 
-  const fieldsError = validateClassFields({ instructor_id, branch_id, class_name, capacity });
+  const fieldsError = validateClassFields({ instructor_id, branch_id, class_name, capacity, is_premium });
   if (fieldsError) return res.status(400).json({ error: fieldsError });
 
   const dateError = validateClassDateTime(class_date, start_time, end_time);
@@ -233,10 +237,11 @@ const saveClass = async (req, res, classId = null) => {
     const updated = await updateClassAndCancelBookings(
       `UPDATE classes
           SET instructor_id = $1, branch_id = $2, class_name = $3, capacity = $4,
-              start_time = $5, end_time = $6, class_date = $7, status = $8
-        WHERE class_id = $9
+              start_time = $5, end_time = $6, class_date = $7, status = $8,
+              is_premium = COALESCE($9, is_premium)
+        WHERE class_id = $10
         RETURNING *`,
-      [instructor_id, branch_id, class_name.trim(), Number(capacity), start_time, end_time, class_date, status || "scheduled", classId],
+      [instructor_id, branch_id, class_name.trim(), Number(capacity), start_time, end_time, class_date, status || "scheduled", parseBooleanFlag(is_premium), classId],
       classId
     );
     if (!updated) return res.status(404).json({ error: "Clase no encontrada" });
@@ -246,10 +251,10 @@ const saveClass = async (req, res, classId = null) => {
 
   const result = await pool.query(
     `INSERT INTO classes
-      (instructor_id, branch_id, class_name, capacity, start_time, end_time, class_date, status)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      (instructor_id, branch_id, class_name, capacity, start_time, end_time, class_date, status, is_premium)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8, COALESCE($9, FALSE))
      RETURNING *`,
-    [instructor_id, branch_id, class_name.trim(), Number(capacity), start_time, end_time, class_date, status || "scheduled"]
+    [instructor_id, branch_id, class_name.trim(), Number(capacity), start_time, end_time, class_date, status || "scheduled", parseBooleanFlag(is_premium)]
   );
   return res.status(201).json(result.rows[0]);
 };
@@ -269,9 +274,9 @@ const createClass = async (req, res) => {
 // informan junto con el motivo; las válidas se guardan juntas en una transacción.
 const createRecurringClasses = async (req, res) => {
   try {
-    const { instructor_id, branch_id, class_name, capacity, start_time, end_time, class_date, end_date, weekdays, frequency, status } = req.body;
+    const { instructor_id, branch_id, class_name, capacity, start_time, end_time, class_date, end_date, weekdays, frequency, status, is_premium } = req.body;
 
-    const fieldsError = validateClassFields({ instructor_id, branch_id, class_name, capacity });
+    const fieldsError = validateClassFields({ instructor_id, branch_id, class_name, capacity, is_premium });
     if (fieldsError) return res.status(400).json({ error: fieldsError });
 
     if (!start_time || !end_time) return res.status(400).json({ error: "Debes ingresar hora de inicio y termino" });
@@ -324,10 +329,10 @@ const createRecurringClasses = async (req, res) => {
         for (const date of valid) {
           const result = await client.query(
             `INSERT INTO classes
-              (instructor_id, branch_id, class_name, capacity, start_time, end_time, class_date, status)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+              (instructor_id, branch_id, class_name, capacity, start_time, end_time, class_date, status, is_premium)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8, COALESCE($9, FALSE))
              RETURNING *`,
-            [instructor_id, branch_id, class_name.trim(), Number(capacity), start_time, end_time, date, status || "scheduled"]
+            [instructor_id, branch_id, class_name.trim(), Number(capacity), start_time, end_time, date, status || "scheduled", parseBooleanFlag(is_premium)]
           );
           created.push(result.rows[0]);
         }
