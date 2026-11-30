@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:3000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 async function apiFetch(url, options = {}) {
   const response = await fetch(url, options);
@@ -121,6 +121,23 @@ export async function createInstructorRequest(instructorData) {
   return data;
 }
 
+export async function getBranchesRequest() {
+  const response = await apiFetch(`${API_URL}/branches`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem("token")}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "Error al obtener sucursales");
+  }
+
+  return data;
+}
+
 export async function getPlansRequest() {
   const response = await apiFetch(`${API_URL}/plans`, {
     method: "GET",
@@ -148,7 +165,9 @@ export async function createPlanRequest(planData) {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error || "Error al crear plan");
+    const error = new Error(data.error || "Error al crear plan");
+    error.field = data.field;
+    throw error;
   }
 
   return data;
@@ -182,6 +201,26 @@ export async function createClassRequest(classData) {
 
   if (!response.ok) {
     throw new Error(data.error || "Error al crear la clase");
+  }
+
+  return data;
+}
+
+// Crea una clase por cada fecha de la recurrencia. Si ninguna se pudo crear, el
+// error lleva los conflictos en `error.conflicts` para mostrarlos al admin.
+export async function createRecurringClassesRequest(classData) {
+  const response = await apiFetch(`${API_URL}/classes/recurring`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(classData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    const error = new Error(data.error || "Error al crear las clases recurrentes");
+    error.conflicts = data.conflicts || [];
+    throw error;
   }
 
   return data;
@@ -263,7 +302,9 @@ export async function updatePlanRequest(id, planData) {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error || "Error al actualizar plan");
+    const error = new Error(data.error || "Error al actualizar plan");
+    error.field = data.field;
+    throw error;
   }
 
   return data;
@@ -606,6 +647,18 @@ export async function getAllPaymentsAdminRequest({ userId, status, dateFrom, dat
   return data;
 }
 
+export async function getMembershipExpirationNotificationRunsRequest(limit = 20) {
+  const response = await apiFetch(
+    `${API_URL}/notifications/expiration-reminders/runs?limit=${limit}`,
+    { headers: getAuthHeaders() }
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || "Error al obtener el historial de notificaciones");
+  }
+  return data;
+}
+
 export async function getInstructorAttendanceHistoryRequest(dateFrom, dateTo) {
   const params = new URLSearchParams({ date_from: dateFrom, date_to: dateTo });
   const response = await apiFetch(`${API_URL}/attendance/instructor/history?${params}`, {
@@ -613,5 +666,18 @@ export async function getInstructorAttendanceHistoryRequest(dateFrom, dateTo) {
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Error al obtener historial de asistencia");
+  return data;
+}
+
+export async function getRecommendationsRequest(message, mode = "classes") {
+  const response = await apiFetch(`${API_URL}/recommendations`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ message, mode }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || "No pudimos obtener recomendaciones en este momento.");
+  }
   return data;
 }

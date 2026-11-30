@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useIsMobile } from "../utils/useMediaQuery";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import AdminOverviewPanel from "../components/admin/AdminOverviewPanel";
 import UsersPanel from "../components/admin/UsersPanel";
@@ -9,10 +10,12 @@ import ClassesPanel from "../components/admin/ClassesPanel";
 import MedicalCertificatesPanel from "../components/admin/MedicalCertificatesPanel";
 import AttendancePanel from "../components/admin/AttendancePanel";
 import PaymentsPanel from "../components/admin/PaymentsPanel";
+import NotificationHistoryPanel from "../components/admin/NotificationHistoryPanel";
 
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [activeSection, setActiveSection] = useState("dashboard");
   const user = JSON.parse(localStorage.getItem("user") || "{}");
 
@@ -39,27 +42,29 @@ export default function AdminDashboard() {
         return <AttendancePanel />;
       case "payments":
         return <PaymentsPanel />;
+      case "notifications":
+        return <NotificationHistoryPanel />;
       default:
-        return <AdminOverviewPanel user={user} />;
+        return <AdminOverviewPanel user={user} onNavigate={setActiveSection} />;
     }
   };
 
   return (
-    <div style={styles.wrapper}>
+    <div style={{ ...styles.wrapper, ...(isMobile ? styles.wrapperMobile : {}) }}>
       <AdminSidebar
         activeSection={activeSection}
         setActiveSection={setActiveSection}
         handleLogout={handleLogout}
       />
 
-      <div style={styles.main}>
-        <header style={styles.topbar}>
+      <div style={{ ...styles.main, ...(isMobile ? styles.mainMobile : {}) }}>
+        <header style={{ ...styles.topbar, ...(isMobile ? styles.topbarMobile : {}) }}>
           <div>
-            <h1 style={styles.title}>¡Hola, {user?.first_name || user?.username || "Admin"}!</h1>
+            <h1 style={{ ...styles.title, ...(isMobile ? styles.titleMobile : {}) }}>¡Hola, {user?.first_name || user?.username || "Admin"}!</h1>
             <p style={styles.subtitle}>Bienvenido al panel de administración de GymManager</p>
           </div>
 
-          <div style={styles.topActions}>
+          <div style={{ ...styles.topActions, ...(isMobile ? { display: "none" } : {}) }}>
             <button style={styles.iconBtn}>🔔</button>
             <button style={styles.iconBtn}>⚙️</button>
             <div style={styles.avatar}>
@@ -68,7 +73,7 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        <section style={styles.content}>{renderPanel()}</section>
+        <section style={{ ...styles.content, ...(isMobile ? styles.contentMobile : {}) }}>{renderPanel()}</section>
       </div>
     </div>
   );
@@ -82,10 +87,16 @@ const styles = {
       "linear-gradient(135deg, #eef4ff 0%, #f6f8fc 45%, #eef7ff 100%)",
     fontFamily: "Inter, Arial, sans-serif",
   },
+  wrapperMobile: { flexDirection: "column" },
   main: {
     flex: 1,
+    minWidth: 0,
     padding: "24px 28px",
   },
+  mainMobile: { padding: "14px 12px" },
+  topbarMobile: { padding: "14px 16px", marginBottom: "14px", borderRadius: "16px" },
+  titleMobile: { fontSize: "1.4rem" },
+  contentMobile: { overflowX: "auto" },
   topbar: {
     background: "rgba(255,255,255,0.75)",
     backdropFilter: "blur(10px)",

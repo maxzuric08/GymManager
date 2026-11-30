@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
+import EmptyState from "../EmptyState";
 import { createCheckoutRequest, getMyPaymentsRequest } from "../../services/api";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
@@ -13,17 +14,22 @@ const PAYMENT_STATUS_LABELS = {
 
 const formatDate = (value) => {
   if (!value) return "Sin fecha informada";
-  const normalized = String(value).slice(0, 10);
-  return new Date(`${normalized}T00:00:00`).toLocaleDateString("es-AR");
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Sin fecha informada" : date.toLocaleString("es-AR", {
+    timeZone: "America/Argentina/Buenos_Aires", dateStyle: "medium", timeStyle: "short",
+  });
+};
+
+const describeLimit = (classLimit) => {
+  if (classLimit === null || classLimit === undefined) return "Sin límite de reservas";
+  const n = Number(classLimit);
+  return `Hasta ${n} reserva${n === 1 ? "" : "s"} futura${n === 1 ? "" : "s"} activa${n === 1 ? "" : "s"} a la vez`;
 };
 
 const daysUntilExpiry = (expirationDate) => {
   if (!expirationDate) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
   const expiry = new Date(expirationDate);
-  expiry.setHours(0, 0, 0, 0);
-  return Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+  return Math.ceil((expiry - new Date()) / (1000 * 60 * 60 * 24));
 };
 
 export default function MembershipPanel({ plans, currentUser, onMembershipUpdated }) {
@@ -86,11 +92,11 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
     }
   };
 
-  if (loading) return <p style={styles.muted}>Cargando membresia...</p>;
+  if (loading) return <p style={styles.muted} role="status">Cargando membresía...</p>;
 
   const membership = data?.membership;
   const days = daysUntilExpiry(membership?.plan_expiration_date);
-  const hasActivePlan = !!membership?.plan_id;
+  const hasActivePlan = !!membership?.plan_id && new Date(membership.plan_expiration_date) > new Date();
   const canRenew = !hasActivePlan || (days !== null && days <= 5);
 
   const handlePlanClick = (plan) => {
@@ -117,13 +123,18 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
       <section style={styles.summary}>
         <div>
           <p style={styles.eyebrow}>Plan actual</p>
-          <h2 style={styles.heading}>{membership?.plan_type || "Sin membresia activa"}</h2>
-          <p style={styles.muted}>Vigencia: {formatDate(membership?.plan_expiration_date)}</p>
+          <h2 style={styles.heading}>{membership?.plan_type || "Sin membresía activa"}</h2>
+          {hasActivePlan && <p style={styles.muted}>Vigencia: {formatDate(membership?.plan_expiration_date)}</p>}
+          {hasActivePlan && <p style={styles.muted}>{describeLimit(membership.class_limit)}</p>}
           {hasActivePlan && days !== null && days <= 5 && days >= 0 && (
             <p style={styles.expiryWarning}>⚠ Vence en {days === 0 ? "hoy" : `${days} día${days === 1 ? "" : "s"}`} — podés renovar ahora</p>
           )}
         </div>
-        <p style={styles.notice}>Los planes se pagan una vez. Cuando venza, podés renovarlo manualmente.</p>
+        <p style={styles.notice}>
+          {hasActivePlan
+            ? "Los planes se pagan una vez. Cuando venza, podés renovarlo manualmente."
+            : "Todavía no tenés un plan. Elegí uno de abajo y pagalo con Mercado Pago: la membresía se activa apenas se confirma el pago."}
+        </p>
       </section>
 
       {hasPendingPayment && (
@@ -134,7 +145,14 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
 
       <h2 style={styles.sectionTitle}>Planes disponibles</h2>
       <div style={styles.grid}>
-        {plans.map((plan) => {
+        {plans.filter((plan) => !plan.is_trial).length === 0 && (
+          <EmptyState
+            icon="🏷️"
+            title="No hay planes disponibles por ahora"
+            description="El gimnasio todavía no publicó planes. Volvé a revisar más tarde o consultá en recepción."
+          />
+        )}
+        {plans.filter((plan) => !plan.is_trial).map((plan) => {
           const isCurrent = Number(membership?.plan_id || currentUser.plan_id) === Number(plan.plan_id);
           return (
             <article
@@ -145,6 +163,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
               <h3 style={styles.planTitle}>{plan.plan_type}</h3>
               <p style={styles.price}>{money.format(plan.cost)}</p>
               <p style={styles.muted}>{plan.duration || `${plan.duration_value} ${plan.duration_unit}`}</p>
+              <p style={styles.limit}>{describeLimit(plan.class_limit)}</p>
               <p>{plan.benefits}</p>
               <button
                 type="button"
@@ -215,6 +234,7 @@ const styles = {
   eyebrow: { margin: 0, color: "#64748b", fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase" },
   heading: { margin: "0.35rem 0", color: "#0f172a" },
   muted: { color: "#64748b" },
+  limit: { margin: "4px 0", fontWeight: 600, color: "#0f766e", fontSize: "0.9rem" },
   expiryWarning: { margin: "8px 0 0", color: "#92400e", background: "#fef3c7", padding: "6px 10px", borderRadius: "6px", fontSize: "0.88rem", fontWeight: 600 },
   notice: { maxWidth: "420px", margin: 0, color: "#475569" },
   pendingNotice: { margin: "1rem 0 0", padding: "10px 12px", borderRadius: "6px", background: "#eff6ff", color: "#1d4ed8", fontWeight: 600 },

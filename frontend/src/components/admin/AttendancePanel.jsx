@@ -5,6 +5,7 @@ import {
   getClassAttendanceRequest,
   saveClassAttendanceRequest,
 } from "../../services/api";
+import EmptyState from "../EmptyState";
 
 const STATUS_OPTIONS = [
   { value: "present", label: "Presente" },
@@ -172,7 +173,9 @@ export default function AttendancePanel() {
           </thead>
           <tbody>
             {!loading && overview.classes.length === 0 && (
-              <tr><td colSpan="10" style={styles.empty}>No hay clases en el periodo.</td></tr>
+              <tr><td colSpan="10" style={{ padding: "0.5rem" }}>
+                <EmptyState icon="✅" title="No hay clases en este período" description="Cambiá el rango de fechas para ver la asistencia de otras clases." inTable />
+              </td></tr>
             )}
             {overview.classes.map((gymClass) => (
               <tr key={gymClass.class_id}>

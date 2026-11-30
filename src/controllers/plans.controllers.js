@@ -1,34 +1,25 @@
 const pool = require("../db");
+const {
+  assignMembership,
+  getActivePlan,
+  notifyMembershipConfirmation,
+} = require("../services/membership.service");
+const { validatePlanInput } = require("../services/planRules");
 
-// Función para calcular fecha de vencimiento basada en duration_value y duration_unit
-const calculateExpirationDate = (durationValue, durationUnit) => {
-  const today = new Date();
-  const expirationDate = new Date(today);
+const DUPLICATE_NAME_ERROR = "Ya existe un plan activo con ese nombre";
 
-  const value = parseInt(durationValue) || 1;
-  const unit = (durationUnit || 'months').toLowerCase();
-
-  switch (unit) {
-    case 'days':
-    case 'día':
-    case 'días':
-      expirationDate.setDate(expirationDate.getDate() + value);
-      break;
-    case 'weeks':
-    case 'semana':
-    case 'semanas':
-      expirationDate.setDate(expirationDate.getDate() + (value * 7));
-      break;
-    case 'months':
-    case 'mes':
-    case 'meses':
-    default:
-      expirationDate.setMonth(expirationDate.getMonth() + value);
-      break;
-  }
-
-  return expirationDate.toISOString().split('T')[0];
-};
+// Dos planes activos no pueden compartir nombre (sin distinguir mayúsculas).
+async function findActivePlanNameConflict(planType, excludePlanId = null, db = pool) {
+    const result = await db.query(
+        `SELECT plan_id FROM plans
+          WHERE status = 'active'
+            AND LOWER(BTRIM(plan_type)) = LOWER(BTRIM($1))
+            AND ($2::integer IS NULL OR plan_id <> $2)
+          LIMIT 1`,
+        [planType, excludePlanId]
+    );
+    return result.rows[0] || null;
+}
 
 const getPlans =  async (req, res) => {
     try {
@@ -42,21 +33,26 @@ const getPlans =  async (req, res) => {
 
 const createPlan =  async (req, res) => {
     try {
-        const { plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit } = req.body;
+        const { error, field, values } = validatePlanInput(req.body);
+        if (error) return res.status(400).json({ error, field });
+
+        if (values.status === "active" && await findActivePlanNameConflict(values.plan_type)) {
+            return res.status(409).json({ error: DUPLICATE_NAME_ERROR, field: "plan_type" });
+        }
 
         const result = await pool.query(
             `INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
              RETURNING *`,
             [
-                plan_type,
-                cost,
-                duration,
-                benefits,
-                class_limit,
-                status || "active",
-                duration_value || 1,
-                duration_unit || "months"
+                values.plan_type,
+                values.cost,
+                values.duration,
+                values.benefits,
+                values.class_limit,
+                values.status,
+                values.duration_value,
+                values.duration_unit
             ]
         );
 
@@ -70,7 +66,17 @@ const createPlan =  async (req, res) => {
 const updatePlan =  async (req, res) => {
     try {
         const { id } = req.params;
-        const { plan_type, cost, duration, benefits, class_limit, duration_value, duration_unit } = req.body;
+        const { error, field, values } = validatePlanInput(req.body, { partialStatus: true });
+        if (error) return res.status(400).json({ error, field });
+
+        const existing = await pool.query("SELECT plan_id, status FROM plans WHERE plan_id = $1", [id]);
+        if (existing.rows.length === 0) {
+            return res.status(404).json({ error: "Plan no encontrado" });
+        }
+
+        if (existing.rows[0].status === "active" && await findActivePlanNameConflict(values.plan_type, Number(id))) {
+            return res.status(409).json({ error: DUPLICATE_NAME_ERROR, field: "plan_type" });
+        }
 
         const result = await pool.query(
             `UPDATE plans
@@ -84,20 +90,16 @@ const updatePlan =  async (req, res) => {
              WHERE plan_id = $8
              RETURNING *`,
             [
-                plan_type,
-                cost,
-                duration,
-                benefits,
-                class_limit,
-                duration_value || 1,
-                duration_unit || "months",
+                values.plan_type,
+                values.cost,
+                values.duration,
+                values.benefits,
+                values.class_limit,
+                values.duration_value,
+                values.duration_unit,
                 id
             ]
         );
-
-        if (result.rows.length === 0) {
-            return res.status(404).json({ error: "Plan no encontrado" });
-        }
 
         res.json(result.rows[0]);
     } catch (error) {
@@ -107,6 +109,7 @@ const updatePlan =  async (req, res) => {
 };
 
 const updateUserPlan = async (req, res) => {
+  const client = await pool.connect();
   try {
     const { id } = req.params;
     const { plan_id } = req.body;
@@ -115,35 +118,40 @@ const updateUserPlan = async (req, res) => {
       return res.status(400).json({ error: "Debes seleccionar un plan" });
     }
 
-    const planExists = await pool.query(
-      "SELECT * FROM plans WHERE plan_id = $1 AND status = 'active'",
-      [plan_id]
-    );
-
-    if (planExists.rows.length === 0) {
+    await client.query("BEGIN");
+    const plan = await getActivePlan(client, plan_id);
+    if (!plan) {
+      await client.query("ROLLBACK");
       return res.status(404).json({ error: "Plan no encontrado o inactivo" });
     }
+    if (plan.is_trial) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "El Día de prueba solo puede asignarse al crear un usuario." });
+    }
 
-    // Calcular fecha de vencimiento basada en la duración del plan
-    const plan = planExists.rows[0];
-    const expirationDate = calculateExpirationDate(plan.duration_value, plan.duration_unit);
-
-    const result = await pool.query(
-      "UPDATE users SET plan_id = $1, plan_expiration_date = $2 WHERE user_id = $3 RETURNING *",
-      [plan_id, expirationDate, id]
-    );
-
-    if (result.rows.length === 0) {
+    const membership = await assignMembership(client, { userId: id, plan });
+    if (!membership.user) {
+      await client.query("ROLLBACK");
       return res.status(404).json({ error: "Usuario no encontrado" });
     }
+    await client.query("COMMIT");
+
+    await notifyMembershipConfirmation({
+      user: membership.user,
+      plan,
+      startDate: membership.startDate,
+    });
 
     res.json({
       message: "Membresía asignada correctamente",
-      user: result.rows[0],
+      user: membership.user,
     });
   } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
     console.error(error);
     res.status(500).json({ error: "Error al asignar membresía" });
+  } finally {
+    client.release();
   }
 };
 
@@ -170,7 +178,7 @@ const deactivatePlan = async (req, res) => {
     // Contar cuántos usuarios todavía tienen este plan activo
     const usersWithPlan = await pool.query(
       `SELECT COUNT(*) as count FROM users
-       WHERE plan_id = $1 AND user_status = 'active' AND plan_expiration_date >= CURRENT_DATE`,
+       WHERE plan_id = $1 AND user_status = 'active' AND plan_expiration_date > CURRENT_TIMESTAMP`,
       [id]
     );
 
@@ -218,14 +226,19 @@ const reactivatePlan = async (req, res) => {
   try {
     const { id } = req.params;
 
+    const existing = await pool.query("SELECT plan_id, plan_type FROM plans WHERE plan_id = $1", [id]);
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: "Plan no encontrado" });
+    }
+
+    if (await findActivePlanNameConflict(existing.rows[0].plan_type, Number(id))) {
+      return res.status(409).json({ error: `${DUPLICATE_NAME_ERROR}. Renombrá uno de los dos antes de reactivar.` });
+    }
+
     const result = await pool.query(
       "UPDATE plans SET status = 'active' WHERE plan_id = $1 RETURNING *",
       [id]
     );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: "Plan no encontrado" });
-    }
 
     res.json({
       message: "Plan reactivado correctamente",

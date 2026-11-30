@@ -122,9 +122,13 @@ const styles = {
     display: "grid",
     placeItems: "center",
     background: "#eef2f7",
+    padding: "16px",
+    boxSizing: "border-box",
   },
   card: {
-    width: "420px",
+    width: "100%",
+    maxWidth: "420px",
+    boxSizing: "border-box",
     background: "white",
     padding: "2rem",
     borderRadius: "18px",
@@ -133,11 +137,13 @@ const styles = {
   },
   logo: {
     width: "230px",
+    maxWidth: "100%",
     marginBottom: "1rem",
   },
   roles: {
     display: "flex",
     gap: "8px",
+    flexWrap: "wrap",
     justifyContent: "center",
     marginBottom: "1rem",
   },
@@ -164,12 +170,14 @@ const styles = {
   },
   input: {
     width: "100%",
+    boxSizing: "border-box",
     padding: "12px",
     borderRadius: "8px",
     border: "1px solid #ccc",
   },
   loginBtn: {
     width: "100%",
+    boxSizing: "border-box",
     padding: "12px",
     background: "#0b5ed7",
     color: "white",

@@ -1,10 +1,14 @@
 import { useState, useEffect } from "react";
 import Modal from "../Modal";
+import FormField from "../FormField";
 import { getPlansRequest, createPlanRequest, updatePlanRequest, deactivatePlanRequest, reactivatePlanRequest } from "../../services/api";
+
+const FORM_FIELDS = ["plan_type", "cost", "duration_value", "duration_unit", "class_limit", "benefits"];
 
 export default function PlansPanel() {
   const [plans, setPlans] = useState([]);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [showForm, setShowForm] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
   const [modal, setModal] = useState({ isOpen: false, title: "", message: "", type: "info", onConfirm: null });
@@ -35,10 +39,12 @@ export default function PlansPanel() {
 
   const handleInputChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    setFieldErrors((current) => (current[e.target.name] ? { ...current, [e.target.name]: undefined } : current));
   };
 
     const handleSubmit = async (e) => {
       e.preventDefault();
+      setFieldErrors({});
 
       try {
         if (editingPlan) {
@@ -61,6 +67,11 @@ export default function PlansPanel() {
           class_limit: "",
         });
       } catch (err) {
+        // El backend indica qué campo falló: se muestra junto al campo en vez de en un modal.
+        if (err.field && FORM_FIELDS.includes(err.field)) {
+          setFieldErrors({ [err.field]: err.message });
+          return;
+        }
         setModal({
           isOpen: true,
           title: "Error",
@@ -74,6 +85,7 @@ export default function PlansPanel() {
 
     const handleEdit = (plan) => {
         setEditingPlan(plan.plan_id);
+        setFieldErrors({});
         setShowForm(true);
         setFormData({
             plan_type: plan.plan_type || "",
@@ -182,58 +194,32 @@ export default function PlansPanel() {
       {showForm && (
         <form onSubmit={handleSubmit} style={styles.formCard}>
           <h3>Crear Nuevo Plan</h3>
+          <p style={styles.legend}>Los campos con <span aria-hidden="true" style={{ color: "#b91c1c" }}>*</span> son obligatorios.</p>
+
           <div style={styles.grid}>
-            <input
-              name="plan_type"
-              placeholder="Tipo de plan"
-              value={formData.plan_type}
-              onChange={handleInputChange}
-              required
-              style={styles.input}
-            />
-            <input
-              name="cost"
-              type="number"
-              placeholder="Costo"
-              value={formData.cost}
-              onChange={handleInputChange}
-              required
-              style={styles.input}
-            />
-            <input
-              name="duration_value"
-              type="number"
-              placeholder="Duración"
-              value={formData.duration_value}
-              onChange={handleInputChange}
-              min="1"
-              style={styles.input}
-            />
-            <select
-              name="duration_unit"
-              value={formData.duration_unit}
-              onChange={handleInputChange}
-              style={styles.input}
-            >
-              <option value="days">Días</option>
-              <option value="months">Meses</option>
-              <option value="weeks">Semanas</option>
-            </select>
-            <input
-              name="class_limit"
-              type="number"
-              placeholder="Límite de clases"
-              value={formData.class_limit}
-              onChange={handleInputChange}
-              style={styles.input}
-            />
-            <input
-              name="benefits"
-              placeholder="Beneficios"
-              value={formData.benefits}
-              onChange={handleInputChange}
-              style={styles.input}
-            />
+            <FormField id="plan-type" label="Nombre del plan" required help="Cómo se muestra a los socios. No puede repetirse entre planes activos." error={fieldErrors.plan_type}>
+              <input name="plan_type" value={formData.plan_type} onChange={handleInputChange} required style={styles.input} />
+            </FormField>
+            <FormField id="plan-cost" label="Costo (ARS)" required help="Precio total del plan en pesos. Puede ser 0." error={fieldErrors.cost}>
+              <input name="cost" type="number" min="0" value={formData.cost} onChange={handleInputChange} required style={styles.input} />
+            </FormField>
+            <FormField id="plan-duration-value" label="Duración" help="Número entero. Si lo dejás vacío se toma 1." error={fieldErrors.duration_value}>
+              <input name="duration_value" type="number" value={formData.duration_value} onChange={handleInputChange} min="1" style={styles.input} />
+            </FormField>
+            <FormField id="plan-duration-unit" label="Unidad de duración" help="Máximos: 1440 minutos, 3650 días, 520 semanas o 120 meses." error={fieldErrors.duration_unit}>
+              <select name="duration_unit" value={formData.duration_unit} onChange={handleInputChange} style={styles.input}>
+                <option value="minutes">Minutos</option>
+                <option value="days">Días</option>
+                <option value="months">Meses</option>
+                <option value="weeks">Semanas</option>
+              </select>
+            </FormField>
+            <FormField id="plan-class-limit" label="Límite de reservas" help="Máximo de reservas futuras activas a la vez (mínimo 1). Vacío = sin límite. Al cancelar una reserva se libera un lugar." error={fieldErrors.class_limit}>
+              <input name="class_limit" type="number" min="1" step="1" placeholder="Sin límite" value={formData.class_limit} onChange={handleInputChange} style={styles.input} />
+            </FormField>
+            <FormField id="plan-benefits" label="Beneficios" help="Texto para el socio y el mail de confirmación (hasta 500 caracteres)." error={fieldErrors.benefits}>
+              <input name="benefits" value={formData.benefits} onChange={handleInputChange} style={styles.input} />
+            </FormField>
           </div>
 
           <button type="submit" style={{ ...styles.primaryBtn, marginTop: "1rem" }}>
@@ -264,10 +250,11 @@ export default function PlansPanel() {
                 {plan.duration_value} {
                   plan.duration_unit === 'days' ? 'Día(s)' :
                   plan.duration_unit === 'weeks' ? 'Semana(s)' :
+                  plan.duration_unit === 'minutes' ? 'Minuto(s)' :
                   'Mes(es)'
                 }
               </td>
-              <td style={styles.td}>{plan.class_limit}</td>
+              <td style={styles.td}>{plan.class_limit === null || plan.class_limit === undefined ? "Sin límite" : `${plan.class_limit} reserva${Number(plan.class_limit) === 1 ? "" : "s"}`}</td>
               <td style={styles.td}>{plan.status}</td>
               <td style={styles.td}>
                 <button onClick={() => handleEdit(plan)} style={styles.editBtn}>
@@ -343,9 +330,10 @@ const styles = {
   },
   grid: {
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    gap: "10px",
+    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+    gap: "14px",
   },
+  legend: { margin: "0 0 12px", fontSize: "0.82rem", color: "#64748b" },
   input: {
     padding: "8px",
     borderRadius: "4px",

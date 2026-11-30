@@ -1,17 +1,20 @@
 ﻿const pool = require("../db");
 const mercadoPago = require("../services/mercadoPago.service");
 
-const calculateExpirationDate = (plan, fromDate = new Date()) => {
-  const expiration = new Date(fromDate);
-  const value = Number.parseInt(plan.duration_value, 10) || 1;
-  const unit = String(plan.duration_unit || "months").toLowerCase();
+const { assignMembership, notifyMembershipConfirmation } = require("../services/membership.service");
 
-  if (unit === "days") expiration.setUTCDate(expiration.getUTCDate() + value);
-  else if (unit === "weeks") expiration.setUTCDate(expiration.getUTCDate() + value * 7);
-  else expiration.setUTCMonth(expiration.getUTCMonth() + value);
+const isSandboxAccessToken = (accessToken = process.env.MP_ACCESS_TOKEN) => accessToken?.startsWith("TEST-");
 
-  return expiration.toISOString().slice(0, 10);
+const getCheckoutUrl = (preference, accessToken = process.env.MP_ACCESS_TOKEN) => {
+  const isSandbox = isSandboxAccessToken(accessToken);
+  return isSandbox ? preference.sandbox_init_point : preference.init_point;
 };
+
+const hasLegacySandboxCheckoutUrl = (checkoutUrl, accessToken = process.env.MP_ACCESS_TOKEN) => (
+  isSandboxAccessToken(accessToken)
+  && checkoutUrl
+  && !checkoutUrl.includes("sandbox.mercadopago")
+);
 
 const getMyPayments = async (req, res) => {
   try {
@@ -19,7 +22,7 @@ const getMyPayments = async (req, res) => {
 
     const [membershipResult, paymentsResult] = await Promise.all([
       pool.query(
-        `SELECT u.plan_id, u.plan_expiration_date, p.plan_type
+        `SELECT u.plan_id, u.plan_expiration_date, p.plan_type, p.class_limit
            FROM users u
            LEFT JOIN plans p ON p.plan_id = u.plan_id
           WHERE u.user_id = $1`,
@@ -66,8 +69,8 @@ const createCheckout = async (req, res) => {
       `SELECT user_id,
               plan_id,
               plan_expiration_date,
-              (plan_expiration_date - CURRENT_DATE)::int AS days_until_expiration,
-              (plan_expiration_date - INTERVAL '5 days')::date AS renewal_available_from
+              plan_expiration_date - CURRENT_TIMESTAMP AS time_until_expiration,
+              plan_expiration_date - INTERVAL '5 days' AS renewal_available_from
          FROM users
         WHERE user_id = $1 AND user_status = 'active'`,
       [req.user.id]
@@ -90,10 +93,10 @@ const createCheckout = async (req, res) => {
     if (
       user.plan_id
       && user.plan_expiration_date
-      && Number(user.days_until_expiration) > 5
+      && new Date(user.plan_expiration_date) > new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
     ) {
       await client.query("ROLLBACK");
-      const availableFrom = user.renewal_available_from.toISOString().slice(0, 10);
+      const availableFrom = new Date(user.renewal_available_from).toISOString();
       return res.status(409).json({
         error: `Todavia tenes una membresia activa. Podras renovar o cambiar de plan desde el ${availableFrom}.`,
         renewal_available_from: availableFrom,
@@ -101,6 +104,10 @@ const createCheckout = async (req, res) => {
     }
 
     const plan = planResult.rows[0];
+    if (plan.is_trial) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "El Día de prueba solo puede asignarse al crear un usuario." });
+    }
     const existingPending = await client.query(
       `SELECT payment_id, checkout_url
          FROM payments
@@ -113,13 +120,23 @@ const createCheckout = async (req, res) => {
       [req.user.id, plan.plan_id]
     );
 
-    if (existingPending.rows[0]) {
+    if (existingPending.rows[0] && !hasLegacySandboxCheckoutUrl(existingPending.rows[0].checkout_url)) {
       await client.query("COMMIT");
       return res.status(200).json({
         message: "Ya existe un pago pendiente para este plan",
         checkoutUrl: existingPending.rows[0].checkout_url,
         reused: true,
       });
+    }
+
+    if (existingPending.rows[0]) {
+      await client.query(
+        `UPDATE payments
+            SET payment_status = 'cancelled',
+                status_detail = 'Checkout de prueba reemplazado por un enlace Sandbox valido'
+          WHERE payment_id = $1`,
+        [existingPending.rows[0].payment_id]
+      );
     }
 
     await client.query(
@@ -157,7 +174,7 @@ const createCheckout = async (req, res) => {
       externalReference
     );
 
-    const checkoutUrl = preference.init_point;
+    const checkoutUrl = getCheckoutUrl(preference);
     if (!preference.id || !checkoutUrl) {
       throw new Error("Mercado Pago no devolvio una preferencia valida");
     }
@@ -183,17 +200,21 @@ const createCheckout = async (req, res) => {
   }
 };
 
-const processPayment = async (paymentId) => {
-  const payment = await mercadoPago.getPayment(String(paymentId));
+const processPayment = async (paymentId, dependencies = {}) => {
+  const db = dependencies.pool || pool;
+  const paymentService = dependencies.mercadoPago || mercadoPago;
+  const sendConfirmation = dependencies.sendMembershipConfirmation || notifyMembershipConfirmation;
+  const payment = await paymentService.getPayment(String(paymentId));
   if (!payment.external_reference?.startsWith("gym-payment-")) return;
 
-  const client = await pool.connect();
+  const client = await db.connect();
   try {
     await client.query("BEGIN");
     const localResult = await client.query(
       `SELECT pay.*, p.duration_value, p.duration_unit, p.cost,
               u.plan_id AS current_plan_id,
-              u.plan_expiration_date AS current_plan_expiration_date
+              u.plan_expiration_date AS current_plan_expiration_date,
+              u.username, u.first_name, u.last_name, u.email
          FROM payments pay
          JOIN plans p ON p.plan_id = pay.plan_id
          JOIN users u ON u.user_id = pay.user_id
@@ -230,29 +251,30 @@ const processPayment = async (paymentId) => {
         Number(localPayment.current_plan_id) === Number(localPayment.plan_id)
         && localPayment.current_plan_expiration_date
       ) {
-        const currentExpirationValue = localPayment.current_plan_expiration_date;
-        const currentExpirationDate = currentExpirationValue instanceof Date
-          ? currentExpirationValue.toISOString().slice(0, 10)
-          : String(currentExpirationValue).slice(0, 10);
-        const currentExpiration = new Date(
-          `${currentExpirationDate}T00:00:00Z`
-        );
+        const currentExpiration = new Date(localPayment.current_plan_expiration_date);
         if (currentExpiration > approvedDate) membershipStart = currentExpiration;
       }
 
-      const expirationDate = calculateExpirationDate(localPayment, membershipStart);
-
-      await client.query(
-        "UPDATE users SET plan_id = $1, plan_expiration_date = $2 WHERE user_id = $3",
-        [localPayment.plan_id, expirationDate, localPayment.user_id]
-      );
+      const membership = await assignMembership(client, {
+        userId: localPayment.user_id,
+        plan: localPayment,
+        startDate: membershipStart,
+      });
       await client.query(
         "UPDATE payments SET expiry_date = $1, processed_at = CURRENT_TIMESTAMP WHERE payment_id = $2",
-        [expirationDate, localPayment.payment_id]
+        [membership.expirationDate, localPayment.payment_id]
       );
+      localPayment.membership = membership;
     }
 
     await client.query("COMMIT");
+    if (localPayment.membership) {
+      await sendConfirmation({
+        user: localPayment.membership.user,
+        plan: localPayment,
+        startDate: localPayment.membership.startDate,
+      });
+    }
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -390,4 +412,13 @@ const getAllPayments = async (req, res) => {
   }
 };
 
-module.exports = { createCheckout, getMyPayments, paymentReturn, webhook, getAllPayments };
+module.exports = {
+  createCheckout,
+  getMyPayments,
+  paymentReturn,
+  webhook,
+  getAllPayments,
+  processPayment,
+  getCheckoutUrl,
+  hasLegacySandboxCheckoutUrl,
+};

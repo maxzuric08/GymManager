@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import Modal from "../components/Modal";
+import EmptyState from "../components/EmptyState";
 import { getClassesRequest, createClassRequest } from "../services/api";
 
 export default function ClassesDashboard() {
@@ -102,8 +103,13 @@ export default function ClassesDashboard() {
         <tbody>
           {classes.length === 0 ? (
             <tr>
-              <td colSpan="6" style={{ textAlign: "center", padding: "1rem" }}>
-                No hay clases programadas
+              <td colSpan="6" style={{ padding: "0.5rem" }}>
+                <EmptyState
+                  icon="🗓️"
+                  title="Todavía no hay clases programadas"
+                  description="Cuando se carguen clases, las vas a ver acá con su horario, profesor y cupos."
+                  inTable
+                />
               </td>
             </tr>
           ) : (

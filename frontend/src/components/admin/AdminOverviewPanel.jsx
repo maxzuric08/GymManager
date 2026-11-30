@@ -6,7 +6,14 @@ import {
   getClassesRequest,
 } from "../../services/api";
 
-export default function AdminOverviewPanel({ user }) {
+const QUICK_ACTIONS = [
+  { key: "classes", label: "Programar una clase", hint: "Una vez o recurrente" },
+  { key: "plans", label: "Revisar los planes", hint: "Precios, duración y límites" },
+  { key: "medical-certificates", label: "Aprobar aptos médicos", hint: "Requisito para reservar" },
+  { key: "payments", label: "Ver los pagos", hint: "Estado de cada membresía" },
+];
+
+export default function AdminOverviewPanel({ user, onNavigate }) {
   const [stats, setStats] = useState({
     users: 0,
     instructors: 0,
@@ -41,7 +48,7 @@ export default function AdminOverviewPanel({ user }) {
   return (
     <div>
       <div style={styles.hero}>
-        <div>
+        <div style={styles.heroCopy}>
           <p style={styles.kicker}>Resumen general</p>
           <h2 style={styles.heroTitle}>
             Todo el control del gimnasio en un solo lugar
@@ -82,6 +89,23 @@ export default function AdminOverviewPanel({ user }) {
           <span style={styles.cardHintDark}>Clases programadas</span>
         </div>
       </div>
+
+      {onNavigate && (
+        <section style={styles.quick} aria-label="Accesos rápidos">
+          <h3 style={styles.quickTitle}>Qué querés hacer hoy</h3>
+          {stats.classes === 0 && (
+            <p style={styles.quickHint}>Todavía no hay clases cargadas: empezá programando la primera para que los socios puedan reservar.</p>
+          )}
+          <div style={styles.quickGrid}>
+            {QUICK_ACTIONS.map((action) => (
+              <button key={action.key} type="button" onClick={() => onNavigate(action.key)} style={styles.quickBtn}>
+                <strong>{action.label}</strong>
+                <span style={styles.quickSub}>{action.hint}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -96,8 +120,16 @@ const styles = {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "flex-start",
+    flexWrap: "wrap",
     gap: "20px",
   },
+  heroCopy: { flex: "1 1 260px", minWidth: 0 },
+  quick: { marginTop: "22px", background: "white", borderRadius: "22px", padding: "22px", boxShadow: "0 12px 28px rgba(15,23,42,0.06)" },
+  quickTitle: { margin: "0 0 10px", color: "#132238" },
+  quickHint: { margin: "0 0 12px", color: "#92400e", background: "#fef3c7", padding: "8px 12px", borderRadius: "8px", fontSize: "0.92rem" },
+  quickGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" },
+  quickBtn: { display: "flex", flexDirection: "column", gap: "4px", textAlign: "left", padding: "14px 16px", border: "1px solid #dbe4f0", borderRadius: "14px", background: "#f8fafc", color: "#0f172a", cursor: "pointer", fontSize: "0.98rem" },
+  quickSub: { color: "#64748b", fontSize: "0.85rem" },
   kicker: {
     margin: 0,
     fontSize: "0.9rem",
@@ -105,7 +137,7 @@ const styles = {
   },
   heroTitle: {
     margin: "10px 0 10px 0",
-    fontSize: "1.9rem",
+    fontSize: "clamp(1.4rem, 5vw, 1.9rem)",
     fontWeight: 800,
   },
   heroText: {
@@ -119,8 +151,8 @@ const styles = {
     border: "1px solid rgba(255,255,255,0.18)",
     padding: "10px 14px",
     borderRadius: "999px",
-    whiteSpace: "nowrap",
     fontSize: "0.92rem",
+    wordBreak: "break-word",
     display: "flex",
     alignItems: "center",
     gap: "10px",

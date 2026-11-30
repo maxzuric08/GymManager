@@ -1,0 +1,37 @@
+name: Smoke test de producción
+
+# Se lanza a mano (Actions > Smoke test de producción > Run workflow), por ejemplo
+# después de cada deploy en Render. Solo hace lecturas: no modifica datos ni envía correos.
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: URL pública de la API
+        required: true
+        default: https://gymmanager-api-lnbl.onrender.com
+      frontend_url:
+        description: URL pública del frontend
+        required: true
+        default: https://gymmanager-frontend-10qa.onrender.com
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ejecutar smoke test
+        env:
+          SMOKE_API_URL: ${{ inputs.api_url }}
+          SMOKE_FRONTEND_URL: ${{ inputs.frontend_url }}
+          # Usuario demo de solo lectura, cargado como secretos del repositorio.
+          SMOKE_USERNAME: ${{ secrets.SMOKE_USERNAME }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+        run: npm run smoke
