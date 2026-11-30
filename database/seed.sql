@@ -49,6 +49,10 @@ BEGIN
         SELECT 1 FROM plans WHERE plan_type = 'Mensual'
     );
 
+    INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, is_trial)
+    SELECT 'Día de prueba', 0, '15 minuto(s)', 'Probá GymManager durante 15 minutos', 20, 'active', 15, 'minutes', TRUE
+    WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plan_type = 'Día de prueba');
+
     SELECT plan_id
       INTO demo_plan_id
       FROM plans

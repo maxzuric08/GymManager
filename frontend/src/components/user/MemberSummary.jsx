@@ -9,9 +9,9 @@ const CERTIFICATE_LABELS = {
 const dateOnly = (value) => String(value || "").slice(0, 10);
 
 const formatLongDate = (value) => {
-  const date = dateOnly(value);
-  if (!date) return "";
-  return new Date(`${date}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long" });
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 };
 
 const formatShortDate = (value) => {
@@ -21,10 +21,9 @@ const formatShortDate = (value) => {
 };
 
 const daysUntil = (value) => {
-  const date = dateOnly(value);
-  if (!date) return null;
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
-  return Math.round((new Date(`${date}T00:00:00Z`) - new Date(`${today}T00:00:00Z`)) / 86400000);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return Math.ceil((date - new Date()) / 86400000);
 };
 
 function getNextStep({ hasPlan, expiresInDays, certificate, hasBookings }) {
@@ -55,7 +54,7 @@ function getNextStep({ hasPlan, expiresInDays, certificate, hasBookings }) {
 export default function MemberSummary({ membership, currentUser, plans, bookings, certificate, onNavigate }) {
   const planId = membership?.plan_id ?? currentUser?.plan_id;
   const expiration = membership?.plan_expiration_date ?? currentUser?.plan_expiration_date;
-  const hasPlan = Boolean(planId);
+  const hasPlan = Boolean(planId) && (!expiration || new Date(expiration) > new Date());
   const planName = membership?.plan_type
     || plans.find((plan) => Number(plan.plan_id) === Number(planId))?.plan_type
     || (hasPlan ? "Plan activo" : null);

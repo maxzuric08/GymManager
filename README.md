@@ -26,6 +26,8 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 | Variable | Uso |
 | --- | --- |
 | `FRONTEND_URL`, `APP_URL`, `CORS_ORIGINS` | URL pública del sitio frontend. `CORS_ORIGINS` puede contener varios orígenes separados por coma. |
+| `MEMBERSHIP_EXPIRATION_REMINDER_WINDOW_MINUTES` | Minutos de aviso previo para planes normales; el valor predeterminado es `1440` (24 h). |
+| `TRIAL_EXPIRATION_REMINDER_WINDOW_MINUTES` | Minutos de aviso previo para el Día de prueba; el valor predeterminado es `15`. |
 | `BACKEND_PUBLIC_URL` | URL pública de la API; se usa para el webhook de Mercado Pago. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GMAIL_SENDER` | Credenciales OAuth y cuenta Gmail autorizada para las notificaciones. |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Credenciales **sandbox** y secreto del webhook de Mercado Pago. |
@@ -230,7 +232,7 @@ Cada plan define reglas estructuradas que el backend valida al crearlo o editarl
 | --- | --- | --- |
 | Nombre | 1 a 50 caracteres, único entre planes activos | Cómo se muestra a los socios |
 | Costo | Número entre 0 y 99.999.999,99 | Precio total en pesos |
-| Duración y unidad | Entero mayor a 0 en días (hasta 3650), semanas (520) o meses (120) | Define el vencimiento; el texto de duración se genera solo |
+| Duración y unidad | Entero mayor a 0 en minutos (hasta 1440), días (3650), semanas (520) o meses (120) | Define el vencimiento; el texto de duración se genera solo |
 | Límite de reservas | Entero mayor o igual a 1, o vacío | Máximo de reservas futuras activas a la vez |
 | Beneficios | Texto opcional de hasta 500 caracteres | Se muestra al socio y en el mail de confirmación |
 

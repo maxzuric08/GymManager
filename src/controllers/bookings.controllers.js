@@ -1,5 +1,4 @@
 const pool = require("../db");
-const { getArgentinaDate } = require("../utils/argentinaTime");
 
 const ARGENTINA_SQL_DATE = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::date";
 const ARGENTINA_SQL_TIME = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::time";
@@ -79,7 +78,7 @@ const createBooking = async (req, res) => {
             return res.status(400).json({ error: "Necesitas una membresia vigente para reservar" });
         }
 
-        if (String(user.plan_expiration_date).slice(0, 10) < getArgentinaDate()) {
+        if (new Date(user.plan_expiration_date) <= new Date()) {
             await client.query("ROLLBACK");
             return res.status(400).json({ error: "Tu membresia esta vencida" });
         }

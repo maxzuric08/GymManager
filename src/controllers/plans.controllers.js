@@ -124,6 +124,10 @@ const updateUserPlan = async (req, res) => {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: "Plan no encontrado o inactivo" });
     }
+    if (plan.is_trial) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "El Día de prueba solo puede asignarse al crear un usuario." });
+    }
 
     const membership = await assignMembership(client, { userId: id, plan });
     if (!membership.user) {
@@ -174,7 +178,7 @@ const deactivatePlan = async (req, res) => {
     // Contar cuántos usuarios todavía tienen este plan activo
     const usersWithPlan = await pool.query(
       `SELECT COUNT(*) as count FROM users
-       WHERE plan_id = $1 AND user_status = 'active' AND plan_expiration_date >= CURRENT_DATE`,
+       WHERE plan_id = $1 AND user_status = 'active' AND plan_expiration_date > CURRENT_TIMESTAMP`,
       [id]
     );
 

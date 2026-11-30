@@ -9,6 +9,7 @@
 // Cancelar una reserva libera un lugar del límite.
 
 const DURATION_UNITS = {
+  minutes: { label: "minuto(s)", max: 1440 },
   days: { label: "día(s)", max: 3650 },
   weeks: { label: "semana(s)", max: 520 },
   months: { label: "mes(es)", max: 120 },
@@ -53,7 +54,7 @@ function validatePlanInput(body = {}, { partialStatus = false } = {}) {
 
   const unit = isBlank(body.duration_unit) ? "months" : String(body.duration_unit).trim();
   if (!Object.hasOwn(DURATION_UNITS, unit)) {
-    return { error: "La unidad de duración debe ser días, semanas o meses", field: "duration_unit" };
+    return { error: "La unidad de duración debe ser minutos, días, semanas o meses", field: "duration_unit" };
   }
 
   const durationValue = isBlank(body.duration_value) ? 1 : parseInteger(body.duration_value);

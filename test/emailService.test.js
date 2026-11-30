@@ -5,6 +5,7 @@ const {
   EMAIL_ERROR_CODES,
   buildRawEmail,
   createEmailSender,
+  buildTrialConversionEmail,
   sendMembershipExpirationEmail,
 } = require("../src/services/emailService");
 
@@ -51,6 +52,22 @@ test("serializa un correo Gmail API con remitente, destinatario y HTML", () => {
   ));
   assert.match(decoded, /Content-Type: text\/html/);
   assert.match(decoded, /<strong>Funciona<\/strong>/);
+});
+
+test("el correo de conversión usa APP_URL sin una URL hardcodeada", () => {
+  const originalAppUrl = process.env.APP_URL;
+  process.env.APP_URL = "https://gym.example.test";
+  try {
+    const email = buildTrialConversionEmail({
+      userEmail: "member@example.test", userName: "Ana", expirationDate: "2026-11-15T12:15:00.000Z",
+    });
+    assert.match(email.html, /https:\/\/gym\.example\.test\//);
+    assert.doesNotMatch(email.html, /localhost/);
+    assert.match(email.html, /¿Te gustó la experiencia/);
+  } finally {
+    if (originalAppUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = originalAppUrl;
+  }
 });
 
 test("un fallo de Gmail API no registra ni devuelve su detalle", async () => {

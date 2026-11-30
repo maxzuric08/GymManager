@@ -1,17 +1,24 @@
 const { sendMembershipConfirmationEmail } = require("./emailService");
 
-function toDateOnly(value) {
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  return String(value).slice(0, 10);
+function toMembershipInstant(value = new Date()) {
+  if (value instanceof Date) return new Date(value.getTime());
+  const text = String(value || "").trim();
+  // Date-only callers are legacy/admin inputs and mean midnight in the gym's
+  // timezone. New assignments and payments always provide a real instant.
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(text)
+    ? new Date(`${text}T00:00:00-03:00`)
+    : new Date(text);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
 }
 
 function calculateExpirationDate(durationValue, durationUnit, startDate = new Date()) {
-  const start = toDateOnly(startDate);
-  const expiration = new Date(`${start}T00:00:00.000Z`);
+  const expiration = toMembershipInstant(startDate);
   const value = Number.parseInt(durationValue, 10) || 1;
   const unit = String(durationUnit || "months").toLowerCase();
 
-  if (["days", "día", "días"].includes(unit)) {
+  if (["minutes", "minute", "minuto", "minutos"].includes(unit)) {
+    expiration.setUTCMinutes(expiration.getUTCMinutes() + value);
+  } else if (["days", "día", "días"].includes(unit)) {
     expiration.setUTCDate(expiration.getUTCDate() + value);
   } else if (["weeks", "semana", "semanas"].includes(unit)) {
     expiration.setUTCDate(expiration.getUTCDate() + (value * 7));
@@ -19,7 +26,7 @@ function calculateExpirationDate(durationValue, durationUnit, startDate = new Da
     expiration.setUTCMonth(expiration.getUTCMonth() + value);
   }
 
-  return expiration.toISOString().slice(0, 10);
+  return expiration.toISOString();
 }
 
 async function getActivePlan(client, planId) {
@@ -32,7 +39,7 @@ async function getActivePlan(client, planId) {
 }
 
 async function assignMembership(client, { userId, plan, startDate = new Date() }) {
-  const membershipStart = toDateOnly(startDate);
+  const membershipStart = toMembershipInstant(startDate).toISOString();
   const expirationDate = calculateExpirationDate(
     plan.duration_value,
     plan.duration_unit,
@@ -81,5 +88,5 @@ module.exports = {
   calculateExpirationDate,
   getActivePlan,
   notifyMembershipConfirmation,
-  toDateOnly,
+  toMembershipInstant,
 };

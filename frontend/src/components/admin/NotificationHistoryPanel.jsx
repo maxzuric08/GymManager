@@ -17,12 +17,6 @@ const formatDateTime = (value) => {
     : date.toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
 };
 
-const formatDate = (value) => {
-  if (!value) return "-";
-  const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString("es-AR");
-};
-
 const triggerLabel = (trigger) => trigger === "manual" ? "Manual" : "Programado";
 
 function StatusBadge({ status }) {
@@ -119,7 +113,7 @@ export default function NotificationHistoryPanel() {
               <p style={styles.eyebrow}>ÚLTIMO CHEQUEO</p>
               <h3 id="latest-run-title" style={styles.latestTitle}>{formatDateTime(latestRun.started_at)}</h3>
               <p style={styles.latestMeta}>
-                Vencimientos objetivo: {formatDate(latestRun.target_expiration_date)} · {triggerLabel(latestRun.trigger)}
+                Ventana hasta: {formatDateTime(latestRun.target_expiration_at)} · {triggerLabel(latestRun.trigger)}
               </p>
             </div>
             <StatusBadge status={latestRun.status} />
