@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import Modal from "../Modal";
 import FormField from "../FormField";
+import PlanComparison from "../PlanComparison";
 import { getPlansRequest, createPlanRequest, updatePlanRequest, deactivatePlanRequest, reactivatePlanRequest } from "../../services/api";
 
-const FORM_FIELDS = ["plan_type", "cost", "duration_value", "duration_unit", "class_limit", "benefits"];
+const FORM_FIELDS = ["plan_type", "cost", "duration_value", "duration_unit", "class_limit", "includes_premium", "benefits"];
 
 export default function PlansPanel() {
   const [plans, setPlans] = useState([]);
@@ -22,6 +23,7 @@ export default function PlansPanel() {
     duration_unit: "months",
     benefits: "",
     class_limit: "",
+    includes_premium: "false",
   });
 
   const fetchPlans = async () => {
@@ -65,6 +67,7 @@ export default function PlansPanel() {
           duration_unit: "months",
           benefits: "",
           class_limit: "",
+          includes_premium: "false",
         });
       } catch (err) {
         // El backend indica qué campo falló: se muestra junto al campo en vez de en un modal.
@@ -95,6 +98,7 @@ export default function PlansPanel() {
             duration_unit: plan.duration_unit || "months",
             benefits: plan.benefits || "",
             class_limit: plan.class_limit || "",
+            includes_premium: plan.includes_premium ? "true" : "false",
             });
         };
 
@@ -158,6 +162,7 @@ export default function PlansPanel() {
             duration_unit: "months",
             benefits: "",
             class_limit: "",
+            includes_premium: "false",
           });
         };
 
@@ -217,6 +222,12 @@ export default function PlansPanel() {
             <FormField id="plan-class-limit" label="Límite de reservas" help="Máximo de reservas futuras activas a la vez (mínimo 1). Vacío = sin límite. Al cancelar una reserva se libera un lugar." error={fieldErrors.class_limit}>
               <input name="class_limit" type="number" min="1" step="1" placeholder="Sin límite" value={formData.class_limit} onChange={handleInputChange} style={styles.input} />
             </FormField>
+            <FormField id="plan-premium" label="Clases premium" help="Define si el plan puede reservar clases premium. Las clases estándar están disponibles para todos los planes. Se valida al reservar." error={fieldErrors.includes_premium}>
+              <select name="includes_premium" value={formData.includes_premium} onChange={handleInputChange} style={styles.input}>
+                <option value="false">No incluidas (solo clases estándar)</option>
+                <option value="true">Incluidas (estándar y premium)</option>
+              </select>
+            </FormField>
             <FormField id="plan-benefits" label="Beneficios" help="Texto para el socio y el mail de confirmación (hasta 500 caracteres)." error={fieldErrors.benefits}>
               <input name="benefits" value={formData.benefits} onChange={handleInputChange} style={styles.input} />
             </FormField>
@@ -228,7 +239,9 @@ export default function PlansPanel() {
         </form>
       )}
 
-      <table style={styles.table}>
+      <PlanComparison plans={plans} />
+
+      <table style={{ ...styles.table, marginTop: "1.5rem" }}>
         <thead>
           <tr>
             <th style={styles.th}>ID</th>
@@ -236,6 +249,7 @@ export default function PlansPanel() {
             <th style={styles.th}>Costo</th>
             <th style={styles.th}>Duración</th>
             <th style={styles.th}>Límite</th>
+            <th style={styles.th}>Clases premium</th>
             <th style={styles.th}>Estado</th>
             <th style={styles.th}>Acciones</th>
           </tr>
@@ -255,6 +269,7 @@ export default function PlansPanel() {
                 }
               </td>
               <td style={styles.td}>{plan.class_limit === null || plan.class_limit === undefined ? "Sin límite" : `${plan.class_limit} reserva${Number(plan.class_limit) === 1 ? "" : "s"}`}</td>
+              <td style={styles.td}>{plan.includes_premium ? "✓ Incluidas" : "— Solo estándar"}</td>
               <td style={styles.td}>{plan.status}</td>
               <td style={styles.td}>
                 <button onClick={() => handleEdit(plan)} style={styles.editBtn}>

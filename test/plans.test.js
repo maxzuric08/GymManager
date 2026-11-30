@@ -24,7 +24,7 @@ test("un plan válido se normaliza y la duración se deriva de valor y unidad", 
   assert.equal(error, undefined);
   assert.deepEqual(values, {
     plan_type: "Premium", cost: 25000, duration: "1 mes(es)", duration_value: 1,
-    duration_unit: "months", class_limit: 10, benefits: "Acceso general", status: "active",
+    duration_unit: "months", class_limit: 10, includes_premium: null, benefits: "Acceso general", status: "active",
   });
 });
 

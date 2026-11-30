@@ -122,6 +122,12 @@ export default function UserDashboard() {
     setError("");
   };
 
+  // El backend es quien valida la regla; acá solo se anticipa para explicarla.
+  const currentPlan = plans.find(
+    (plan) => Number(plan.plan_id) === Number(membership?.plan_id ?? currentUser.plan_id)
+  );
+  const planIncludesPremium = Boolean(currentPlan?.includes_premium);
+
   const handleBookClass = async (classId) => {
     if (bookingClassId !== null) return;
     clearMessages();
@@ -426,10 +432,14 @@ export default function UserDashboard() {
                   );
                   const isBooking = bookingClassId === cls.class_id;
                   const bookingInProgress = bookingClassId !== null;
+                  const premiumLocked = Boolean(cls.is_premium) && Boolean(currentUser.plan_id) && !planIncludesPremium;
 
                   return (
                       <div key={cls.class_id} style={styles.card}>
-                        <h3 style={{ margin: "0 0 10px 0" }}>{cls.class_name}</h3>
+                        <h3 style={{ margin: "0 0 10px 0" }}>
+                          {cls.class_name}
+                          {cls.is_premium && <span style={styles.premiumBadge}>Premium</span>}
+                        </h3>
                         <p>
                     <span style={{ textTransform: "capitalize" }}>
                       {formatDate(cls.class_date)}
@@ -442,8 +452,14 @@ export default function UserDashboard() {
                           <p style={{ color: "#64748b", fontSize: "0.9rem" }}>Cupo: {cls.capacity} personas</p>
                         ) : null}
 
+                        {premiumLocked && (
+                          <p role="note" style={styles.premiumNotice}>
+                            Clase premium: tu plan {currentPlan?.plan_type || "actual"} no la incluye. Cambiá a un plan con clases premium para reservarla.
+                          </p>
+                        )}
+
                         <button
-                            onClick={() => handleBookClass(cls.class_id)}
+                            onClick={() => (premiumLocked ? goTo("membership") : handleBookClass(cls.class_id))}
                             disabled={isBooked || bookingInProgress}
                             style={{
                               ...styles.button,
@@ -451,7 +467,7 @@ export default function UserDashboard() {
                               cursor: (isBooked || bookingInProgress) ? "not-allowed" : "pointer",
                             }}
                         >
-                          {isBooked ? "Ya estas anotado" : isBooking ? "Reservando..." : "Reservar Lugar"}
+                          {isBooked ? "Ya estas anotado" : isBooking ? "Reservando..." : premiumLocked ? "Ver planes con premium" : "Reservar Lugar"}
                         </button>
                       </div>
                   );
@@ -647,6 +663,8 @@ export default function UserDashboard() {
 }
 
 const styles = {
+  premiumBadge: { marginLeft: "8px", padding: "2px 8px", borderRadius: "999px", background: "#fef3c7", color: "#92400e", fontSize: "0.72rem", fontWeight: 700, verticalAlign: "middle" },
+  premiumNotice: { margin: "0 0 10px", padding: "8px 10px", borderRadius: "6px", background: "#fef3c7", color: "#92400e", fontSize: "0.85rem", lineHeight: 1.4 },
   container: {
     padding: "2rem",
     backgroundColor: "#f5f7fb",

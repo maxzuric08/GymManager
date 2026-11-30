@@ -41,6 +41,7 @@ const formatShortDate = (dateStr) => new Date(`${dateStr}T12:00:00`).toLocaleDat
 
 // Cada regla asocia un fragmento del mensaje del backend con el campo afectado.
 const ERROR_FIELD_RULES = [
+  [/premium/i, "is_premium"],
   [/instructor/i, "instructor_id"],
   [/sucursal/i, "branch_id"],
   [/capacidad/i, "capacity"],
@@ -106,6 +107,7 @@ export default function ClassesPanel() {
     start_time: "",
     end_time: "",
     status: "active",
+    is_premium: "false",
   });
 
   const fetchClasses = async () => {
@@ -179,6 +181,7 @@ export default function ClassesPanel() {
       start_time: "",
       end_time: "",
       status: "active",
+      is_premium: "false",
     });
   };
 
@@ -197,6 +200,7 @@ export default function ClassesPanel() {
       start_time: cls.start_time || "",
       end_time: cls.end_time || "",
       status: cls.status || "active",
+      is_premium: cls.is_premium ? "true" : "false",
     });
   };
 
@@ -327,6 +331,7 @@ const handleSubmit = async (e) => {
       start_time: "",
       end_time: "",
       status: "active",
+      is_premium: "false",
     });
   } catch (err) {
     if (err.conflicts?.length) {
@@ -543,6 +548,13 @@ const handleSubmit = async (e) => {
               </div>
             )}
 
+            <FormField id="class-premium" label="Tipo de clase" help="Estándar: la pueden reservar todos los planes. Premium: solo los planes que incluyen clases premium (se valida al reservar)." error={fieldErrors.is_premium}>
+              <select name="is_premium" value={formData.is_premium} onChange={handleInputChange} style={styles.input}>
+                <option value="false">Estándar</option>
+                <option value="true">Premium</option>
+              </select>
+            </FormField>
+
             <FormField id="class-status" label="Estado" help="Cancelada o inactiva ocultan la clase para nuevas reservas." error={fieldErrors.status}>
               <select
                 name="status"
@@ -625,7 +637,10 @@ const handleSubmit = async (e) => {
             classes.map((cls) => (
               <tr key={cls.class_id}>
                 <td style={styles.td}>{cls.class_id}</td>
-                <td style={styles.td}>{cls.class_name}</td>
+                <td style={styles.td}>
+                  {cls.class_name}
+                  {cls.is_premium && <span style={styles.premiumBadge}>Premium</span>}
+                </td>
                 <td style={styles.td}>{getInstructorName(cls.instructor_id)}</td>
                 <td style={styles.td}>{formatDate(cls.class_date)}</td>
                 <td style={styles.td}>
@@ -737,6 +752,7 @@ const handleSubmit = async (e) => {
 }
 
 const styles = {
+  premiumBadge: { marginLeft: "8px", padding: "2px 8px", borderRadius: "999px", background: "#fef3c7", color: "#92400e", fontSize: "0.72rem", fontWeight: 700 },
   headerRow: {
     display: "flex",
     justifyContent: "space-between",

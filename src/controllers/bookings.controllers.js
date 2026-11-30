@@ -53,7 +53,8 @@ const createBooking = async (req, res) => {
                     u.plan_expiration_date,
                     p.status AS plan_status,
                     p.class_limit,
-                    p.plan_type
+                    p.plan_type,
+                    COALESCE(p.includes_premium, FALSE) AS includes_premium
              FROM users u
              LEFT JOIN plans p ON u.plan_id = p.plan_id
              WHERE u.user_id = $1
@@ -98,7 +99,7 @@ const createBooking = async (req, res) => {
         }
 
         const classResult = await client.query(
-            `SELECT class_id, capacity, class_date, start_time, end_time, status
+            `SELECT class_id, class_name, capacity, class_date, start_time, end_time, status, is_premium
              FROM classes
              WHERE class_id = $1
              FOR UPDATE`,
@@ -126,6 +127,17 @@ const createBooking = async (req, res) => {
         if (!classAvailability.rows[0].available) {
             await client.query("ROLLBACK");
             return res.status(400).json({ error: "No se puede reservar una clase pasada" });
+        }
+
+        // Regla de plan: las clases premium solo las reservan planes que las incluyen.
+        // Se valida acá (no en el frontend) y antes de gastar cupo o límite de reservas.
+        if (gymClass.is_premium && !user.includes_premium) {
+            await client.query("ROLLBACK");
+            return res.status(403).json({
+                error: `"${gymClass.class_name}" es una clase premium y tu plan ${user.plan_type} no la incluye. Cambiá a un plan que incluya clases premium para reservarla.`,
+                code: "PREMIUM_REQUIRED",
+                plan_type: user.plan_type,
+            });
         }
 
         const bookingExists = await client.query(
