@@ -16,7 +16,7 @@ BEGIN
     SELECT branch_id INTO v_branch_id FROM branches WHERE location = 'Centro Activo' ORDER BY branch_id LIMIT 1;
 
     INSERT INTO administrators (username, password, hierarchy, first_name, last_name, email, phone)
-    VALUES ('mariana.gomez', demo_password_hash, 'superadmin', 'Mariana', 'Gómez', 'mariana.gomez@centroactivo.invalid', '111111111')
+    VALUES ('mariana.gomez', demo_password_hash, 'superadmin', 'Mariana', 'Gómez', 'mariana.gomez@gymmanager.test', '111111111')
     ON CONFLICT (username) DO UPDATE SET password = EXCLUDED.password, hierarchy = EXCLUDED.hierarchy,
       first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, email = EXCLUDED.email, phone = EXCLUDED.phone;
     SELECT admin_id INTO v_admin_id FROM administrators WHERE username = 'mariana.gomez';
@@ -38,10 +38,10 @@ BEGIN
     INSERT INTO plan_branch (plan_id, branch_id) VALUES (v_basic_plan_id, v_branch_id), (v_premium_plan_id, v_branch_id) ON CONFLICT DO NOTHING;
 
     FOR definition IN SELECT * FROM (VALUES
-      ('sofia.romero','Sofía','Romero','Yoga y movilidad','sofia.romero@centroactivo.invalid','30111222','08:00','13:00','active'),
-      ('valentina.diaz','Valentina','Díaz','Entrenamiento funcional y spinning','valentina.diaz@centroactivo.invalid','31222333','17:00','21:00','active'),
-      ('martin.suarez','Martín','Suárez','Pilates y rehabilitación funcional','martin.suarez@centroactivo.invalid','32333444','18:00','21:00','active'),
-      ('lucas.mendez','Lucas','Méndez','Cross training','lucas.mendez@centroactivo.invalid','33444555','08:00','12:00','inactive')
+      ('sofia.romero','Sofía','Romero','Yoga y movilidad','sofia.romero@gymmanager.test','30111222','08:00','13:00','active'),
+      ('valentina.diaz','Valentina','Díaz','Entrenamiento funcional y spinning','valentina.diaz@gymmanager.test','31222333','17:00','21:00','active'),
+      ('martin.suarez','Martín','Suárez','Pilates y rehabilitación funcional','martin.suarez@gymmanager.test','32333444','18:00','21:00','active'),
+      ('lucas.mendez','Lucas','Méndez','Cross training','lucas.mendez@gymmanager.test','33444555','08:00','12:00','inactive')
     ) AS d(username, first_name, last_name, specialty, email, dni, available_from, available_to, status) LOOP
       INSERT INTO instructors (username,password,specialty,email,first_name,last_name,dni,branch_id,available_from,available_to,status)
       VALUES (definition.username,demo_password_hash,definition.specialty,definition.email,definition.first_name,definition.last_name,
@@ -52,14 +52,14 @@ BEGIN
     END LOOP;
 
     FOR definition IN SELECT * FROM (VALUES
-      ('lucas.perez',NULL::text,'Lucas','Pérez','40111001','lucas.perez@centroactivo.invalid',NULL::integer),
-      ('valentina.rojas','premium','Valentina','Rojas','40111002','valentina.rojas@centroactivo.invalid',30),
-      ('bruno.silva','basic','Bruno','Silva','40111003','bruno.silva@centroactivo.invalid',1),
-      ('elena.torres','basic','Elena','Torres','40111004','elena.torres@centroactivo.invalid',-2),
-      ('tomas.herrera','premium','Tomás','Herrera','40111005','tomas.herrera@centroactivo.invalid',20),
-      ('camila.vega','premium','Camila','Vega','40111006','camila.vega@centroactivo.invalid',20),
-      ('diego.fuentes','premium','Diego','Fuentes','40111007','diego.fuentes@centroactivo.invalid',20),
-      ('julia.castro','premium','Julia','Castro','40111008','julia.castro@centroactivo.invalid',20)
+      ('lucas.perez',NULL::text,'Lucas','Pérez','40111001','lucas.perez@gymmanager.test',NULL::integer),
+      ('valentina.rojas','premium','Valentina','Rojas','40111002','valentina.rojas@gymmanager.test',30),
+      ('bruno.silva','basic','Bruno','Silva','40111003','bruno.silva@gymmanager.test',1),
+      ('elena.torres','basic','Elena','Torres','40111004','elena.torres@gymmanager.test',-2),
+      ('tomas.herrera','premium','Tomás','Herrera','40111005','tomas.herrera@gymmanager.test',20),
+      ('camila.vega','premium','Camila','Vega','40111006','camila.vega@gymmanager.test',20),
+      ('diego.fuentes','premium','Diego','Fuentes','40111007','diego.fuentes@gymmanager.test',20),
+      ('julia.castro','premium','Julia','Castro','40111008','julia.castro@gymmanager.test',20)
     ) AS d(username,plan_code,first_name,last_name,dni,email,expiration_days) LOOP
       INSERT INTO users (branch_id,plan_id,username,password,dni,first_name,last_name,email,phone,birth_date,user_status,plan_expiration_date)
       VALUES (v_branch_id,CASE definition.plan_code WHEN 'basic' THEN v_basic_plan_id WHEN 'premium' THEN v_premium_plan_id ELSE NULL END,

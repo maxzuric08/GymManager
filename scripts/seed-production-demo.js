@@ -210,7 +210,7 @@ async function seedDemo() {
     await client.query("BEGIN");
     const admin = await client.query(
       `INSERT INTO administrators (username,password,hierarchy,first_name,last_name,email)
-       VALUES ($1,$2,'superadmin','Mariana','Gómez','mariana.gomez@centroactivo.invalid')
+       VALUES ($1,$2,'superadmin','Mariana','Gómez','mariana.gomez@gymmanager.test')
        ON CONFLICT (username) DO UPDATE SET password=EXCLUDED.password,email=EXCLUDED.email RETURNING admin_id`,
       [process.env.DEMO_ADMIN_USERNAME, adminPassword],
     );
@@ -223,10 +223,10 @@ async function seedDemo() {
 
     const instructors = {};
     const instructorFixtures = [
-      { key: "yoga", username: process.env.DEMO_INSTRUCTOR_USERNAME, password: instructorPassword, firstName: "Sofía", lastName: "Romero", specialty: "Yoga y movilidad", email: "sofia.romero@centroactivo.invalid", dni: "30111222", from: "08:00", to: "13:00", status: "active" },
-      { key: "functional", username: "valentina.diaz", password: supportPassword, firstName: "Valentina", lastName: "Díaz", specialty: "Entrenamiento funcional y spinning", email: "valentina.diaz@centroactivo.invalid", dni: "31222333", from: "17:00", to: "21:00", status: "active" },
-      { key: "pilates", username: "martin.suarez", password: supportPassword, firstName: "Martín", lastName: "Suárez", specialty: "Pilates y rehabilitación funcional", email: "martin.suarez@centroactivo.invalid", dni: "32333444", from: "18:00", to: "21:00", status: "active" },
-      { key: "inactive", username: "lucas.mendez", password: supportPassword, firstName: "Lucas", lastName: "Méndez", specialty: "Cross training", email: "lucas.mendez@centroactivo.invalid", dni: "33444555", from: "08:00", to: "12:00", status: "inactive" },
+      { key: "yoga", username: process.env.DEMO_INSTRUCTOR_USERNAME, password: instructorPassword, firstName: "Sofía", lastName: "Romero", specialty: "Yoga y movilidad", email: "sofia.romero@gymmanager.test", dni: "30111222", from: "08:00", to: "13:00", status: "active" },
+      { key: "functional", username: "valentina.diaz", password: supportPassword, firstName: "Valentina", lastName: "Díaz", specialty: "Entrenamiento funcional y spinning", email: "valentina.diaz@gymmanager.test", dni: "31222333", from: "17:00", to: "21:00", status: "active" },
+      { key: "pilates", username: "martin.suarez", password: supportPassword, firstName: "Martín", lastName: "Suárez", specialty: "Pilates y rehabilitación funcional", email: "martin.suarez@gymmanager.test", dni: "32333444", from: "18:00", to: "21:00", status: "active" },
+      { key: "inactive", username: "lucas.mendez", password: supportPassword, firstName: "Lucas", lastName: "Méndez", specialty: "Cross training", email: "lucas.mendez@gymmanager.test", dni: "33444555", from: "08:00", to: "12:00", status: "inactive" },
     ];
     for (const fixture of instructorFixtures) instructors[fixture.key] = await upsertInstructor(client, { ...fixture, branchId });
 
@@ -236,7 +236,7 @@ async function seedDemo() {
       { key: "active", username: process.env.DEMO_MEMBER_USERNAME, password: memberPassword, dni: process.env.DEMO_MEMBER_DNI, email: process.env.DEMO_MEMBER_EMAIL, firstName: "Socio", lastName: "Activo", planId: premiumPlanId, expiration: argentinaTimestamp(30) },
       { key: "expiring", username: "bruno.silva", password: supportPassword, dni: "40111003", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Bruno", lastName: "Silva", planId: basicPlanId, expiration: argentinaTimestamp(1) },
       { key: "expired", username: "elena.torres", password: supportPassword, dni: "40111004", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Elena", lastName: "Torres", planId: basicPlanId, expiration: argentinaTimestamp(-2) },
-      ...[1, 2, 3, 4].map((n) => ({ key: `history${n}`, username: ["tomas.herrera", "camila.vega", "diego.fuentes", "julia.castro"][n - 1], password: supportPassword, dni: `4011100${4 + n}`, email: `${["tomas.herrera", "camila.vega", "diego.fuentes", "julia.castro"][n - 1]}@centroactivo.invalid`, firstName: ["Tomás", "Camila", "Diego", "Julia"][n - 1], lastName: ["Herrera", "Vega", "Fuentes", "Castro"][n - 1], planId: premiumPlanId, expiration: argentinaTimestamp(20) })),
+      ...[1, 2, 3, 4].map((n) => ({ key: `history${n}`, username: ["tomas.herrera", "camila.vega", "diego.fuentes", "julia.castro"][n - 1], password: supportPassword, dni: `4011100${4 + n}`, email: `${["tomas.herrera", "camila.vega", "diego.fuentes", "julia.castro"][n - 1]}@gymmanager.test`, firstName: ["Tomás", "Camila", "Diego", "Julia"][n - 1], lastName: ["Herrera", "Vega", "Fuentes", "Castro"][n - 1], planId: premiumPlanId, expiration: argentinaTimestamp(20) })),
     ];
     for (const fixture of userFixtures) users[fixture.key] = await upsertUser(client, { ...fixture, branchId, phone: `11111111${fixture.dni.slice(-1)}` });
     for (const key of ["active", "history1", "history2", "history3", "history4"]) await ensureCertificate(client, users[key], adminId);
