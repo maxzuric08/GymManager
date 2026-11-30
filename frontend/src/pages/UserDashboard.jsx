@@ -20,6 +20,20 @@ import {
 } from "../services/api";
 import { isFutureClassSlot } from "../utils/argentinaTime";
 
+// Mismas reglas que valida el backend al recibir el apto; acá se anticipan para
+// avisar junto al campo antes de enviar.
+const MEDICAL_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+const MEDICAL_FILE_MAX_BYTES = 5 * 1024 * 1024;
+
+const validateMedicalFile = (file) => {
+  if (!file) return "Elegí el archivo del apto médico antes de enviarlo.";
+  if (!MEDICAL_FILE_TYPES.includes(file.type)) return "El formato no está permitido. Subí un PDF, JPG, PNG o WebP.";
+  if (file.size > MEDICAL_FILE_MAX_BYTES) {
+    return `El archivo no puede superar 5 MB (tamaño actual: ${(file.size / 1024 / 1024).toFixed(2)} MB).`;
+  }
+  return "";
+};
+
 export default function UserDashboard() {
   const navigate = useNavigate();
 
@@ -185,8 +199,9 @@ export default function UserDashboard() {
 
     if (uploadingMedicalCertificate) return;
 
-    if (!medicalFile) {
-      setMedicalFileError("Elegí el archivo del apto médico antes de enviarlo.");
+    const fileError = validateMedicalFile(medicalFile);
+    if (fileError) {
+      setMedicalFileError(fileError);
       return;
     }
     setMedicalFileError("");
@@ -206,7 +221,8 @@ export default function UserDashboard() {
       setMedicalFile(null);
       await fetchMedicalCertificate();
     } catch (err) {
-      setError(err.message);
+      // Los rechazos del backend (formato, tamaño, contenido) se asocian al campo del archivo.
+      setMedicalFileError(err.message);
       setMessage("");
     } finally {
       setUploadingMedicalCertificate(false);
@@ -537,7 +553,11 @@ export default function UserDashboard() {
                             type="file"
                             accept=".pdf,image/png,image/jpeg,image/webp"
                             disabled={uploadingMedicalCertificate}
-                            onChange={(e) => { setMedicalFile(e.target.files[0] || null); setMedicalFileError(""); }}
+                            onChange={(e) => {
+                                const file = e.target.files[0] || null;
+                                setMedicalFile(file);
+                                setMedicalFileError(file ? validateMedicalFile(file) : "");
+                            }}
                             style={styles.input}
                         />
                     </FormField>
