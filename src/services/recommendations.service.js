@@ -4,8 +4,11 @@ const pool = require("../db");
 const ARGENTINA_SQL_DATE = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::date";
 const ARGENTINA_SQL_TIME = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::time";
 const MAX_CATALOG_CLASSES = 100;
+const MAX_RECOMMENDATIONS = 3;
+const MAX_UPCOMING_CLASSES_PER_INSTRUCTOR = 3;
 const DEFAULT_OPENAI_TIMEOUT_MS = 10_000;
 const NO_RESULTS_MESSAGE = "No encontré clases con cupos disponibles que coincidan con tu consulta por ahora. Podés revisar la cartelera más tarde o probar con otro horario u objetivo.";
+const NO_INSTRUCTOR_RESULTS_MESSAGE = "No encontré instructores con próximas clases disponibles que coincidan con tu consulta por ahora. Podés probar con otra especialidad u horario.";
 const DISCLAIMER = "Esta sugerencia es orientativa y se basa en la oferta disponible del gimnasio.";
 
 class RecommendationProviderError extends Error {
@@ -86,6 +89,57 @@ function buildCatalogContext(classes) {
   }));
 }
 
+function getAvailableFutureInstructors(classes) {
+  const instructorsById = new Map();
+
+  classes.forEach((gymClass) => {
+    const instructorId = Number(gymClass.instructor_id);
+    let instructor = instructorsById.get(instructorId);
+    if (!instructor) {
+      instructor = {
+        instructor_id: gymClass.instructor_id,
+        first_name: gymClass.instructor_first_name,
+        last_name: gymClass.instructor_last_name,
+        specialty: gymClass.instructor_specialty,
+        branch_location: gymClass.branch_location,
+        upcoming_classes: [],
+      };
+      instructorsById.set(instructorId, instructor);
+    }
+
+    if (instructor.upcoming_classes.length < MAX_UPCOMING_CLASSES_PER_INSTRUCTOR) {
+      instructor.upcoming_classes.push({
+        class_id: gymClass.class_id,
+        class_name: gymClass.class_name,
+        class_date: gymClass.class_date,
+        start_time: gymClass.start_time,
+        end_time: gymClass.end_time,
+        capacity: gymClass.capacity,
+        available_slots: gymClass.available_slots,
+      });
+    }
+  });
+
+  return [...instructorsById.values()];
+}
+
+function buildInstructorCatalogContext(instructors) {
+  return instructors.map((instructor) => ({
+    instructor_id: instructor.instructor_id,
+    nombre: [instructor.first_name, instructor.last_name].filter(Boolean).join(" ") || "Instructor asignado",
+    especialidad: instructor.specialty || null,
+    sede: instructor.branch_location || null,
+    proximas_clases: instructor.upcoming_classes.map((gymClass) => ({
+      class_id: gymClass.class_id,
+      clase: gymClass.class_name,
+      fecha: String(gymClass.class_date).slice(0, 10),
+      inicio: String(gymClass.start_time).slice(0, 5),
+      fin: String(gymClass.end_time).slice(0, 5),
+      cupos_disponibles: gymClass.available_slots,
+    })),
+  }));
+}
+
 function getOpenAIClient() {
   if (!process.env.OPENAI_API_KEY) {
     throw new RecommendationProviderError("configuration");
@@ -97,7 +151,8 @@ function getOpenAIClient() {
   });
 }
 
-function getStructuredResponseFormat() {
+function getStructuredResponseFormat(mode = "classes") {
+  const idField = mode === "instructors" ? "instructor_id" : "class_id";
   return {
     type: "json_schema",
     name: "gym_recommendations",
@@ -113,9 +168,9 @@ function getStructuredResponseFormat() {
           items: {
             type: "object",
             additionalProperties: false,
-            required: ["class_id", "justification"],
+            required: [idField, "justification"],
             properties: {
-              class_id: { type: "integer" },
+              [idField]: { type: "integer" },
               justification: { type: "string" },
             },
           },
@@ -125,17 +180,20 @@ function getStructuredResponseFormat() {
   };
 }
 
-function buildDeveloperPrompt(catalog) {
+function buildDeveloperPrompt(catalog, mode = "classes") {
+  const isInstructorMode = mode === "instructors";
+  const idField = isInstructorMode ? "instructor_id" : "class_id";
+  const resultLabel = isInstructorMode ? "instructores" : "clases";
   return [
     "Sos el asistente de recomendaciones de un gimnasio. Respondés siempre en castellano.",
-    "Elegí únicamente class_id presentes en el catálogo. No inventes clases, horarios, cupos, instructores ni especialidades.",
+    `Elegí únicamente ${idField} presentes en el catálogo. No inventes ${resultLabel}, horarios, cupos, instructores ni especialidades.`,
     "Priorizá la consulta del socio (objetivo, horario o preferencia) y devolvé entre una y tres alternativas. Si ninguna sirve, devolvé una lista vacía.",
     "La justificación debe ser breve, amable y referirse solo a la información provista.",
     `CATÁLOGO DISPONIBLE:\n${JSON.stringify(catalog)}`,
   ].join("\n\n");
 }
 
-function parseProviderRecommendations(outputText, candidatesById) {
+function parseProviderRecommendations(outputText, candidatesById, mode = "classes") {
   let parsed;
   try {
     parsed = JSON.parse(outputText);
@@ -149,37 +207,49 @@ function parseProviderRecommendations(outputText, candidatesById) {
 
   const usedIds = new Set();
   return parsed.recommendations.reduce((recommendations, item) => {
-    if (recommendations.length === 3) return recommendations;
-    const classId = Number(item?.class_id);
-    const gymClass = candidatesById.get(classId);
-    if (!gymClass || usedIds.has(classId) || typeof item?.justification !== "string") return recommendations;
+    if (recommendations.length === MAX_RECOMMENDATIONS) return recommendations;
+    const id = Number(item?.[mode === "instructors" ? "instructor_id" : "class_id"]);
+    const candidate = candidatesById.get(id);
+    if (!candidate || usedIds.has(id) || typeof item?.justification !== "string") return recommendations;
 
-    usedIds.add(classId);
-    recommendations.push({
-      class_id: gymClass.class_id,
-      class_name: gymClass.class_name,
-      class_date: gymClass.class_date,
-      start_time: gymClass.start_time,
-      end_time: gymClass.end_time,
-      capacity: gymClass.capacity,
-      available_slots: gymClass.available_slots,
-      branch_location: gymClass.branch_location,
-      instructor: {
-        instructor_id: gymClass.instructor_id,
-        first_name: gymClass.instructor_first_name,
-        last_name: gymClass.instructor_last_name,
-        specialty: gymClass.instructor_specialty,
-      },
-      justification: item.justification.trim().slice(0, 280),
-    });
+    usedIds.add(id);
+    if (mode === "instructors") {
+      recommendations.push({
+        ...candidate,
+        upcoming_classes: candidate.upcoming_classes.map((gymClass) => ({ ...gymClass })),
+        justification: item.justification.trim().slice(0, 280),
+      });
+    } else {
+      recommendations.push({
+        class_id: candidate.class_id,
+        class_name: candidate.class_name,
+        class_date: candidate.class_date,
+        start_time: candidate.start_time,
+        end_time: candidate.end_time,
+        capacity: candidate.capacity,
+        available_slots: candidate.available_slots,
+        branch_location: candidate.branch_location,
+        instructor: {
+          instructor_id: candidate.instructor_id,
+          first_name: candidate.instructor_first_name,
+          last_name: candidate.instructor_last_name,
+          specialty: candidate.instructor_specialty,
+        },
+        justification: item.justification.trim().slice(0, 280),
+      });
+    }
     return recommendations;
   }, []);
 }
 
-async function getRecommendations({ message, db = pool, client, model = process.env.OPENAI_MODEL || "gpt-6-luna" }) {
+async function getRecommendations({ message, mode = "classes", db = pool, client, model = process.env.OPENAI_MODEL || "gpt-6-luna" }) {
   const availableClasses = await getAvailableFutureClasses(db);
-  if (availableClasses.length === 0) {
-    return { disclaimer: DISCLAIMER, message: NO_RESULTS_MESSAGE, recommendations: [] };
+  const candidates = mode === "instructors"
+    ? getAvailableFutureInstructors(availableClasses)
+    : availableClasses;
+  const noResultsMessage = mode === "instructors" ? NO_INSTRUCTOR_RESULTS_MESSAGE : NO_RESULTS_MESSAGE;
+  if (candidates.length === 0) {
+    return { mode, disclaimer: DISCLAIMER, message: noResultsMessage, recommendations: [] };
   }
 
   const openai = client || getOpenAIClient();
@@ -188,10 +258,16 @@ async function getRecommendations({ message, db = pool, client, model = process.
     response = await openai.responses.create({
       model,
       input: [
-        { role: "developer", content: buildDeveloperPrompt(buildCatalogContext(availableClasses)) },
+        {
+          role: "developer",
+          content: buildDeveloperPrompt(
+            mode === "instructors" ? buildInstructorCatalogContext(candidates) : buildCatalogContext(candidates),
+            mode,
+          ),
+        },
         { role: "user", content: message },
       ],
-      text: { format: getStructuredResponseFormat() },
+      text: { format: getStructuredResponseFormat(mode) },
     });
   } catch (error) {
     console.error("Recommendation provider request failed");
@@ -201,15 +277,16 @@ async function getRecommendations({ message, db = pool, client, model = process.
     throw new RecommendationProviderError(isTimeout ? "timeout" : "unavailable");
   }
 
-  const candidatesById = new Map(availableClasses.map((gymClass) => [Number(gymClass.class_id), gymClass]));
-  const recommendations = parseProviderRecommendations(response.output_text, candidatesById);
+  const candidatesById = new Map(candidates.map((candidate) => [Number(mode === "instructors" ? candidate.instructor_id : candidate.class_id), candidate]));
+  const recommendations = parseProviderRecommendations(response.output_text, candidatesById, mode);
   if (recommendations.length === 0) {
-    return { disclaimer: DISCLAIMER, message: NO_RESULTS_MESSAGE, recommendations: [] };
+    return { mode, disclaimer: DISCLAIMER, message: noResultsMessage, recommendations: [] };
   }
 
   return {
+    mode,
     disclaimer: DISCLAIMER,
-    message: "Estas son las alternativas que mejor coinciden con lo que buscás:",
+    message: `Estas son las ${mode === "instructors" ? "personas instructoras" : "alternativas"} que mejor coinciden con lo que buscás:`,
     recommendations,
   };
 }
@@ -217,11 +294,15 @@ async function getRecommendations({ message, db = pool, client, model = process.
 module.exports = {
   DISCLAIMER,
   DEFAULT_OPENAI_TIMEOUT_MS,
+  MAX_UPCOMING_CLASSES_PER_INSTRUCTOR,
   MAX_CATALOG_CLASSES,
+  NO_INSTRUCTOR_RESULTS_MESSAGE,
   NO_RESULTS_MESSAGE,
   RecommendationProviderError,
   buildCatalogContext,
+  buildInstructorCatalogContext,
   getAvailableFutureClasses,
+  getAvailableFutureInstructors,
   getOpenAIClient,
   getOpenAITimeoutMs,
   getRecommendations,

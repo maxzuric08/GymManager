@@ -669,11 +669,11 @@ export async function getInstructorAttendanceHistoryRequest(dateFrom, dateTo) {
   return data;
 }
 
-export async function getRecommendationsRequest(message) {
+export async function getRecommendationsRequest(message, mode = "classes") {
   const response = await apiFetch(`${API_URL}/recommendations`, {
     method: "POST",
     headers: getAuthHeaders(),
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, mode }),
   });
   const data = await response.json();
   if (!response.ok) {
