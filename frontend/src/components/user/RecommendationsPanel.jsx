@@ -139,13 +139,14 @@ export default function RecommendationsPanel() {
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           maxLength={500}
+          aria-describedby="recommendation-help"
           rows={3}
           placeholder={mode === "classes" ? "Ej.: Busco una clase para fortalecer y tengo disponibilidad por la mañana." : "Ej.: ¿Qué instructor me recomendás para yoga?"}
           style={styles.input}
           disabled={isSending}
         />
         <div style={styles.formFooter}>
-          <span style={styles.counter}>{question.length}/500</span>
+          <span id="recommendation-help" style={styles.counter}>Hasta 500 caracteres: {question.length}/500</span>
           <button type="submit" disabled={!question.trim() || isSending} style={{ ...styles.button, ...( !question.trim() || isSending ? styles.disabledButton : {}) }}>
             {isSending ? "Consultando…" : "Pedir recomendación"}
           </button>

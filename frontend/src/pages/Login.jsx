@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import FormField from "../components/FormField";
 import Modal from "../components/Modal";
 import { loginRequest } from "../services/api";
 
@@ -49,10 +50,11 @@ export default function Login() {
       <div style={styles.card}>
         <img src="/logo.png" alt="GymManager" style={styles.logo} />
 
-        <div style={styles.roles}>
+        <div style={styles.roles} role="group" aria-label="Tipo de acceso">
           <button
             type="button"
             onClick={() => setRole("admin")}
+            aria-pressed={role === "admin"}
             style={role === "admin" ? styles.activeRole : styles.roleBtn}
           >
             Administrador
@@ -61,6 +63,7 @@ export default function Login() {
           <button
             type="button"
             onClick={() => setRole("instructor")}
+            aria-pressed={role === "instructor"}
             style={role === "instructor" ? styles.activeRole : styles.roleBtn}
           >
             Profesor
@@ -69,6 +72,7 @@ export default function Login() {
           <button
             type="button"
             onClick={() => setRole("user")}
+            aria-pressed={role === "user"}
             style={role === "user" ? styles.activeRole : styles.roleBtn}
           >
             Usuario
@@ -76,24 +80,28 @@ export default function Login() {
         </div>
 
         <form onSubmit={handleSubmit} style={styles.form}>
-          <label>Usuario</label>
-          <input
-            style={styles.input}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="Ingresa tu usuario"
-            required
-          />
+          <FormField id="login-username" label="Usuario" required help="Tiene que corresponder al tipo de acceso elegido arriba.">
+            <input
+              style={styles.input}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Ingresa tu usuario"
+              autoComplete="username"
+              required
+            />
+          </FormField>
 
-          <label>Contraseña</label>
-          <input
-            type="password"
-            style={styles.input}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Ingresa tu contraseña"
-            required
-          />
+          <FormField id="login-password" label="Contraseña" required>
+            <input
+              type="password"
+              style={styles.input}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Ingresa tu contraseña"
+              autoComplete="current-password"
+              required
+            />
+          </FormField>
 
           <button type="submit" style={styles.loginBtn}>
             Log In
