@@ -96,6 +96,31 @@ se repuebla durante un rollback.
   variables configuradas, el modelo y el timeout. Confirmar que la clave no
   aparece en el navegador, la respuesta HTTP, los logs ni la evidencia.
 
+### Smoke test automático
+
+Antes de la checklist manual, un script verifica en segundos que el despliegue está sano. Es **de solo lectura**: no crea ni modifica datos y no envía correos.
+
+```bash
+SMOKE_API_URL=https://<api>.onrender.com \
+SMOKE_FRONTEND_URL=https://<frontend>.onrender.com \
+SMOKE_USERNAME=<usuario demo> SMOKE_PASSWORD=<clave demo> \
+npm run smoke
+```
+
+También se puede lanzar desde GitHub: **Actions → Smoke test de producción → Run workflow** (las URLs vienen cargadas y se pueden cambiar). Requiere los secretos del repositorio `SMOKE_USERNAME` y `SMOKE_PASSWORD`, con un usuario demo con rol socio (otro rol: variable `SMOKE_ROLE`). Si el servicio estaba dormido (plan gratuito de Render), la primera verificación puede tardar hasta un minuto.
+
+| Verificación | Qué detecta cuando falla |
+| --- | --- |
+| Frontend publicado responde | El sitio estático no está publicado o devuelve error |
+| API: `/health` y base | La API caída o sin conexión a PostgreSQL |
+| CORS acepta el origen del frontend | `CORS_ORIGINS` mal configurado: el navegador bloquearía todas las llamadas |
+| CORS rechaza orígenes ajenos | La API quedó abierta a cualquier sitio |
+| Rutas protegidas exigen autenticación | `/plans` y `/classes` respondiendo sin token |
+| Login con usuario demo | Usuario, clave o rol incorrectos, o falla de autenticación |
+| Lectura de planes y clases | Las lecturas críticas no funcionan con una sesión válida |
+
+**Cómo leer el resultado:** cada línea empieza con ✔ (correcta), ✖ (falló, con el motivo) o – (omitida). El comando termina con código 0 solo si todo pasó; cualquier ✖ da código 1, y omitir el login también falla salvo que se defina `SMOKE_SKIP_LOGIN=1`. El script nunca imprime contraseñas ni tokens, así que la salida se puede guardar como evidencia.
+
 ## Entorno local con Docker
 
 Al usar `docker compose` en desarrollo, Docker carga el esquema y los datos
