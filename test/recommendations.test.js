@@ -3,10 +3,13 @@ const test = require("node:test");
 
 const {
   DEFAULT_OPENAI_TIMEOUT_MS,
+  MAX_UPCOMING_CLASSES_PER_INSTRUCTOR,
+  NO_INSTRUCTOR_RESULTS_MESSAGE,
   NO_RESULTS_MESSAGE,
   MAX_CATALOG_CLASSES,
   RecommendationProviderError,
   getAvailableFutureClasses,
+  getAvailableFutureInstructors,
   getOpenAIClient,
   getRecommendations,
   getOpenAITimeoutMs,
@@ -27,6 +30,16 @@ const availableClass = {
   instructor_specialty: "Entrenamiento funcional",
   branch_location: "Pilar",
   booked_count: 8,
+};
+
+const secondAvailableClass = {
+  ...availableClass,
+  class_id: 12,
+  class_name: "Yoga suave",
+  class_date: "2026-12-04",
+  start_time: "09:00:00",
+  end_time: "10:00:00",
+  booked_count: 3,
 };
 
 function databaseWith(rows) {
@@ -104,6 +117,54 @@ test("convierte IDs válidos del proveedor en datos canónicos del calendario", 
   assert.equal(provider.requests[0].text.format.type, "json_schema");
 });
 
+test("el catálogo de instructores agrupa solo sus próximas clases disponibles y limita el detalle", async () => {
+  const classes = Array.from({ length: MAX_UPCOMING_CLASSES_PER_INSTRUCTOR + 1 }, (_, index) => ({
+    ...availableClass,
+    class_id: index + 1,
+    class_date: `2026-12-${String(index + 3).padStart(2, "0")}`,
+  }));
+  classes.push({
+    ...secondAvailableClass,
+    instructor_id: 8,
+    instructor_first_name: "Diego",
+    instructor_last_name: "Ruiz",
+  });
+
+  const instructors = getAvailableFutureInstructors(classes);
+
+  assert.equal(instructors.length, 2);
+  assert.equal(instructors[0].instructor_id, 7);
+  assert.equal(instructors[0].upcoming_classes.length, MAX_UPCOMING_CLASSES_PER_INSTRUCTOR);
+  assert.equal(instructors[0].upcoming_classes[0].class_id, 1);
+  assert.equal(instructors[1].instructor_id, 8);
+  assert.equal(instructors[1].upcoming_classes[0].class_name, "Yoga suave");
+});
+
+test("convierte IDs válidos de instructor en datos canónicos y próximas clases reales", async () => {
+  const provider = providerWith(JSON.stringify({
+    recommendations: [
+      { instructor_id: 7, justification: "Su especialidad coincide con lo que buscás." },
+      { instructor_id: 999, justification: "No debe aparecer." },
+      { instructor_id: 7, justification: "No debe duplicarse." },
+    ],
+  }));
+
+  const result = await getRecommendations({
+    message: "Busco un instructor de funcional",
+    mode: "instructors",
+    db: databaseWith([availableClass, secondAvailableClass]),
+    client: provider,
+  });
+
+  assert.equal(result.mode, "instructors");
+  assert.equal(result.recommendations.length, 1);
+  assert.equal(result.recommendations[0].instructor_id, 7);
+  assert.equal(result.recommendations[0].specialty, "Entrenamiento funcional");
+  assert.deepEqual(result.recommendations[0].upcoming_classes.map((gymClass) => gymClass.class_id), [11, 12]);
+  assert.match(provider.requests[0].input[0].content, /"instructor_id":7/);
+  assert.deepEqual(provider.requests[0].text.format.schema.properties.recommendations.items.required, ["instructor_id", "justification"]);
+});
+
 test("no invoca al proveedor cuando no hay clases elegibles", async () => {
   const db = databaseWith([]);
   let providerCalled = false;
@@ -116,6 +177,21 @@ test("no invoca al proveedor cuando no hay clases elegibles", async () => {
 
   assert.equal(providerCalled, false);
   assert.equal(result.message, NO_RESULTS_MESSAGE);
+  assert.deepEqual(result.recommendations, []);
+});
+
+test("no invoca al proveedor cuando no hay instructores elegibles", async () => {
+  let providerCalled = false;
+  const result = await getRecommendations({
+    message: "Quiero yoga",
+    mode: "instructors",
+    db: databaseWith([]),
+    client: { responses: { async create() { providerCalled = true; } } },
+  });
+
+  assert.equal(providerCalled, false);
+  assert.equal(result.mode, "instructors");
+  assert.equal(result.message, NO_INSTRUCTOR_RESULTS_MESSAGE);
   assert.deepEqual(result.recommendations, []);
 });
 
@@ -153,7 +229,17 @@ test("un fallo, timeout o respuesta inválida del proveedor se traduce a un erro
   );
 
   await assert.rejects(
+    getRecommendations({ message: "Quiero yoga", mode: "instructors", db, client: timeoutProvider }),
+    (error) => error instanceof RecommendationProviderError && /demoró más de lo esperado/i.test(error.message),
+  );
+
+  await assert.rejects(
     getRecommendations({ message: "Quiero cardio", db, client: providerWith("no es JSON") }),
+    RecommendationProviderError,
+  );
+
+  await assert.rejects(
+    getRecommendations({ message: "Quiero yoga", mode: "instructors", db, client: unavailableProvider }),
     RecommendationProviderError,
   );
 });
@@ -196,6 +282,29 @@ test("el endpoint valida la consulta y devuelve el error entendible del proveedo
   await handler({ body: { message: "Busco yoga" } }, providerResponse);
   assert.equal(providerResponse.statusCode, 503);
   assert.match(providerResponse.body.error, /demoró más de lo esperado/i);
+
+  const invalidModeResponse = createResponse();
+  await handler({ body: { message: "Busco yoga", mode: "coach" } }, invalidModeResponse);
+  assert.equal(invalidModeResponse.statusCode, 400);
+  assert.match(invalidModeResponse.body.error, /modo de recomendación/i);
+});
+
+test("el endpoint conserva clases por defecto y propaga el modo de instructores", async () => {
+  const calls = [];
+  const handler = createRecommendationHandler({
+    recommend: async (input) => {
+      calls.push(input);
+      return { mode: input.mode, recommendations: [] };
+    },
+  });
+
+  await handler({ body: { message: "Busco cardio" } }, createResponse());
+  await handler({ body: { message: "Busco yoga", mode: "instructors" } }, createResponse());
+
+  assert.deepEqual(calls, [
+    { message: "Busco cardio", mode: "classes" },
+    { message: "Busco yoga", mode: "instructors" },
+  ]);
 });
 
 test("limita las consultas de recomendaciones por socio", () => {
