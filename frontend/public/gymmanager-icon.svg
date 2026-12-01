@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GymManager">
+  <defs>
+    <linearGradient id="g" x1="14" y1="10" x2="51" y2="55" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#14b8a6"/>
+      <stop offset=".55" stop-color="#0b5ed7"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <text x="32" y="47" fill="url(#g)" font-family="Arial Black, Arial, sans-serif" font-size="52" font-weight="900" text-anchor="middle">G</text>
+</svg>
