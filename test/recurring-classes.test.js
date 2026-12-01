@@ -94,10 +94,11 @@ test("validateRecurrence rechaza configuraciones inválidas", () => {
   assert.match(validateRecurrence({ ...ok, end_date: "2101-03-09" }), /no puede superar/);
   assert.match(validateRecurrence({ ...ok, frequency: "daily" }), /semanal/);
   assert.match(validateRecurrence({ ...ok, start_date: "2099-02-31" }), /no son válidas/);
+  assert.match(validateRecurrence({ ...ok, start_date: "2099-03-03" }), /fecha de inicio debe coincidir/);
 });
 
 test("el máximo de 366 días cuenta ambos extremos", () => {
-  const base = { weekdays: [1], start_date: "2099-01-01" };
+  const base = { weekdays: [4], start_date: "2099-01-01" };
   // 2099-01-01 a 2100-01-01 son 366 fechas: dentro del máximo
   assert.equal(validateRecurrence({ ...base, end_date: "2100-01-01" }), null);
   // un día más son 367 fechas: excede el máximo
@@ -145,14 +146,14 @@ test("un error del instructor que no depende de la fecha corta la operación con
   assert.deepEqual(db.inserted, []);
 });
 
-test("rechaza fecha de inicio pasada, rango sin días coincidentes y exceso de instancias", async () => {
+test("rechaza fecha de inicio pasada, inicio fuera de los días elegidos y exceso de instancias", async () => {
   const past = await run({ ...baseBody(), class_date: "2020-01-06", end_date: "2020-02-06" });
   assert.equal(past.res.statusCode, 400);
   assert.match(past.res.body.error, /fechas pasadas/);
 
-  const empty = await run({ ...baseBody(), end_date: "2099-03-03", weekdays: [5] });
-  assert.equal(empty.res.statusCode, 400);
-  assert.match(empty.res.body.error, /no incluye/);
+  const mismatchedStart = await run({ ...baseBody(), end_date: "2099-03-03", weekdays: [5] });
+  assert.equal(mismatchedStart.res.statusCode, 400);
+  assert.match(mismatchedStart.res.body.error, /fecha de inicio debe coincidir/);
 
   const tooMany = await run({ ...baseBody(), end_date: "2099-12-31", weekdays: [0, 1, 2, 3, 4, 5, 6] });
   assert.equal(tooMany.res.statusCode, 400);

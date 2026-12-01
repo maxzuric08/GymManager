@@ -303,6 +303,11 @@ const handleSubmit = async (e) => {
   if (recurring && !editingClass) {
     if (weekdays.length === 0) {
       errors.weekdays = "Elegí al menos un día de la semana";
+    } else if (formData.class_date) {
+      const startWeekday = new Date(`${formData.class_date}T00:00:00Z`).getUTCDay();
+      if (!weekdays.includes(startWeekday)) {
+        errors.class_date = "La fecha de inicio debe coincidir con uno de los días elegidos";
+      }
     }
     if (!endDate) {
       errors.end_date = "Debes seleccionar la fecha de fin";
@@ -476,7 +481,7 @@ const handleSubmit = async (e) => {
               />
             </FormField>
 
-            <FormField id="class-date" label={recurring && !editingClass ? "Fecha de inicio" : "Fecha"} required help={recurring && !editingClass ? "Primer día del período. No puede ser pasada." : "No puede ser una fecha pasada."} error={fieldErrors.class_date}>
+            <FormField id="class-date" label={recurring && !editingClass ? "Fecha de inicio" : "Fecha"} required help={recurring && !editingClass ? "Debe coincidir con uno de los días elegidos y no puede ser pasada." : "No puede ser una fecha pasada."} error={fieldErrors.class_date}>
               <input
                 name="class_date"
                 type="date"
