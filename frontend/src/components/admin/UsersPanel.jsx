@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import Modal from "../Modal";
 import FormField from "../FormField";
-import TablePagination, { useTablePagination } from "../TablePagination";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 import { mapErrorToField } from "../../utils/fieldErrors";
 import {
   getUsersRequest,

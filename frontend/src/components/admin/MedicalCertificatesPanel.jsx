@@ -7,7 +7,8 @@ import {
 } from "../../services/api";
 import EmptyState from "../EmptyState";
 import FormField from "../FormField";
-import TablePagination, { useTablePagination } from "../TablePagination";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 
 export default function MedicalCertificatesPanel() {
     const [certificates, setCertificates] = useState([]);

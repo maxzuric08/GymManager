@@ -5,7 +5,8 @@ import RecommendationsPanel from "../components/user/RecommendationsPanel";
 import Modal from "../components/Modal";
 import EmptyState from "../components/EmptyState";
 import FormField from "../components/FormField";
-import TablePagination, { useTablePagination } from "../components/TablePagination";
+import TablePagination from "../components/TablePagination";
+import { useTablePagination } from "../hooks/useTablePagination";
 import MemberSummary from "../components/user/MemberSummary";
 import {
   getPlansRequest,

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import { getMembershipExpirationNotificationRunsRequest } from "../../services/api";
 import EmptyState from "../EmptyState";
-import TablePagination, { useTablePagination } from "../TablePagination";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 
 const STATUS = {
   completed: { label: "Completado", color: "#166534", background: "#dcfce7" },

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import EmptyState from "../EmptyState";
-import TablePagination, { useTablePagination } from "../TablePagination";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 import { createCheckoutRequest, getMyPaymentsRequest } from "../../services/api";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });

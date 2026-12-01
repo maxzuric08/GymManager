@@ -12,7 +12,8 @@ import {
 } from "../services/api";
 import { getArgentinaDate, hasClassStarted } from "../utils/argentinaTime";
 import EmptyState from "../components/EmptyState";
-import TablePagination, { useTablePagination } from "../components/TablePagination";
+import TablePagination from "../components/TablePagination";
+import { useTablePagination } from "../hooks/useTablePagination";
 
 const STATUS_LABELS = {
   present: { label: "Presente", color: "#22c55e" },

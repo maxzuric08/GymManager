@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import Modal from "../Modal";
 import FormField from "../FormField";
 import PlanComparison from "../PlanComparison";
-import { getPlansRequest, createPlanRequest, updatePlanRequest, deactivatePlanRequest, reactivatePlanRequest } from "../../services/api";
+import { getPlansRequest, createPlanRequest, updatePlanRequest } from "../../services/api";
 
 const FORM_FIELDS = ["plan_type", "cost", "duration_value", "duration_unit", "class_limit", "includes_premium", "premium_monthly_limit", "benefits"];
 
@@ -106,53 +106,6 @@ export default function PlansPanel() {
         };
 
 
-    const handleDeactivatePlan = async (planId) => {
-          try {
-            const result = await deactivatePlanRequest(planId);
-            setModal({
-              isOpen: true,
-              title: "Plan desactivado",
-              message: `${result.activeUsersCount} usuarios aún usan este plan y pueden seguir hasta que venza.`,
-              type: "success",
-              onConfirm: () => {
-                setModal({ ...modal, isOpen: false });
-                fetchPlans();
-              }
-            });
-          } catch (err) {
-            setModal({
-              isOpen: true,
-              title: "Error",
-              message: err.message,
-              type: "error",
-              onConfirm: () => setModal({ ...modal, isOpen: false })
-            });
-          }
-        };
-
-    const handleReactivatePlan = async (planId) => {
-          try {
-            await reactivatePlanRequest(planId);
-            setModal({
-              isOpen: true,
-              title: "Plan reactivado",
-              message: "El plan ahora está activo nuevamente.",
-              type: "success",
-              onConfirm: () => {
-                setModal({ ...modal, isOpen: false });
-                fetchPlans();
-              }
-            });
-          } catch (err) {
-            setModal({
-              isOpen: true,
-              title: "Error",
-              message: err.message,
-              type: "error",
-              onConfirm: () => setModal({ ...modal, isOpen: false })
-            });
-          }
-        };
     const handleNewPlan = () => {
           setEditingPlan(null);
           setShowForm(true);

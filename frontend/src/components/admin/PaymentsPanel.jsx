@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import { getAllPaymentsAdminRequest } from "../../services/api";
 import EmptyState from "../EmptyState";
-import TablePagination, { useTablePagination } from "../TablePagination";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 
 const STATUS_OPTIONS = [
   { value: "", label: "Todos los estados" },

@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import Modal from "../Modal";
 import FormField from "../FormField";
 import EmptyState from "../EmptyState";
-import TablePagination, { useTablePagination } from "../TablePagination";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 import { mapErrorToField } from "../../utils/fieldErrors";
 import { getArgentinaDate, getArgentinaTimeShort, hasClassStarted } from "../../utils/argentinaTime";
 
@@ -145,10 +146,13 @@ export default function ClassesPanel() {
     }
   };
 
+  // La carga inicial se ejecuta una sola vez; los setters y los clientes API usados
+  // por estos helpers son estables durante la vida del panel.
   useEffect(() => {
     fetchClasses();
     fetchInstructors();
     fetchBranches();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Actualiza un campo y limpia el error que tenía asociado.
