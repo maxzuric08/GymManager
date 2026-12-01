@@ -227,6 +227,9 @@ export default function InstructorDashboard() {
   const summary = overview.summary || {};
   const historyPagination = useTablePagination(overview.classes, 6, `${dateFrom}:${dateTo}`);
   const today = formatInputDate(currentDateTime);
+  // La agenda muestra lo que todavía forma parte de la jornada o viene después.
+  // Las clases de días anteriores quedan disponibles exclusivamente en Historial.
+  const agendaClasses = myClasses.filter((cls) => getClassDate(cls.class_date) >= today);
   return (
     <div style={styles.container}>
       <div style={styles.header}>
@@ -292,10 +295,10 @@ export default function InstructorDashboard() {
       {/* ===== AGENDA TAB ===== */}
       {activeTab === "agenda" && (
         <div style={styles.grid}>
-          {myClasses.length === 0 ? (
-            <EmptyState icon="🗓️" title="No tenés clases asignadas por el momento" description="Cuando el gimnasio te asigne una clase, la vas a ver acá con su horario y sus alumnos. Revisá que tu disponibilidad horaria esté al día." />
+          {agendaClasses.length === 0 ? (
+            <EmptyState icon="🗓️" title="No tenés clases para hoy ni próximas" description="Las clases de días anteriores se consultan desde Historial de Asistencia. Cuando te asignen una nueva, aparecerá acá." />
           ) : (
-            myClasses.map((cls) => {
+            agendaClasses.map((cls) => {
               const classDate = getClassDate(cls.class_date);
               const isPast = classDate < today;
               const isToday = classDate === today;
