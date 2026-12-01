@@ -56,7 +56,6 @@ export default function PlanComparison({ plans, onSelect, currentPlanId = null }
             >
               <div style={styles.cardTop}>
                 <p style={styles.frequency}>MENSUAL</p>
-                {plan.plan_type.toLowerCase() === "plus" && <span style={styles.recommended}>RECOMENDADO</span>}
               </div>
               <h4 style={styles.name}>{plan.plan_type}</h4>
               <p style={styles.price}>{money.format(plan.cost)}<span style={styles.month}> /mes</span></p>
@@ -91,7 +90,6 @@ const styles = {
   premiumCard: { background: "linear-gradient(145deg, #1d4ed8, #1766b7)", color: "#ffffff", border: "1px solid #2563eb", boxShadow: "0 14px 28px rgba(29, 78, 216, 0.25)" },
   cardTop: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" },
   frequency: { margin: 0, color: "inherit", opacity: 0.74, fontSize: "0.76rem", fontWeight: 800, letterSpacing: "0.12em" },
-  recommended: { padding: "0.25rem 0.5rem", borderRadius: "999px", background: "#fbbf24", color: "#78350f", fontSize: "0.67rem", fontWeight: 900, letterSpacing: "0.06em" },
   name: { margin: "0.75rem 0 0", fontSize: "1.7rem" },
   price: { margin: "0.75rem 0", fontSize: "2rem", fontWeight: 850 },
   month: { fontSize: "1rem", fontWeight: 600 },

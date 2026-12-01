@@ -107,6 +107,9 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
   const days = daysUntilExpiry(membership?.plan_expiration_date);
   const hasActivePlan = !!membership?.plan_id && new Date(membership.plan_expiration_date) > new Date();
   const canRenew = !hasActivePlan || (days !== null && days <= 5);
+  const visiblePlans = plans
+    .filter((plan) => !plan.is_trial)
+    .sort((a, b) => Number(a.cost) - Number(b.cost));
 
   const handlePlanClick = (plan) => {
     if (!canRenew) {
@@ -155,22 +158,26 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
 
       <h2 style={styles.sectionTitle}>Planes disponibles</h2>
       <div style={styles.grid}>
-        {plans.filter((plan) => !plan.is_trial).length === 0 && (
+        {visiblePlans.length === 0 && (
           <EmptyState
             icon="🏷️"
             title="No hay planes disponibles por ahora"
             description="El gimnasio todavía no publicó planes. Volvé a revisar más tarde o consultá en recepción."
           />
         )}
-        {plans.filter((plan) => !plan.is_trial).map((plan) => {
+        {visiblePlans.map((plan) => {
           const isCurrent = Number(membership?.plan_id || currentUser.plan_id) === Number(plan.plan_id);
+          const isRecommended = plan.plan_type.trim().toLowerCase() === "plus";
           return (
             <article
               key={plan.plan_id}
               style={{ ...styles.card, ...(canRenew ? {} : styles.cardBlurred) }}
               onClick={!canRenew ? () => setTooEarlyModal(true) : undefined}
             >
-              <h3 style={styles.planTitle}>{plan.plan_type}</h3>
+              <div style={styles.planHeader}>
+                <h3 style={styles.planTitle}>{plan.plan_type}</h3>
+                {isRecommended && <span style={styles.recommended}>RECOMENDADO</span>}
+              </div>
               <p style={styles.price}>{money.format(plan.cost)}</p>
               <p style={styles.muted}>{plan.duration || `${plan.duration_value} ${plan.duration_unit}`}</p>
               <p style={styles.limit}>{describeLimit(plan.class_limit)}</p>
@@ -257,8 +264,10 @@ const styles = {
   sectionTitle: { marginTop: "2rem", color: "#0f172a" },
   grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "1rem" },
   card: { background: "white", padding: "1.25rem", border: "1px solid #e2e8f0", borderRadius: "8px", position: "relative", overflow: "hidden" },
+  planHeader: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" },
   cardBlurred: { cursor: "pointer", opacity: 0.5, backgroundColor: "#f1f5f9" },
   planTitle: { margin: 0 },
+  recommended: { padding: "0.25rem 0.5rem", borderRadius: "999px", background: "#fbbf24", color: "#78350f", fontSize: "0.67rem", fontWeight: 900, letterSpacing: "0.06em" },
   price: { fontSize: "1.45rem", fontWeight: 800, color: "#0f172a" },
   primaryButton: { width: "100%", minHeight: "44px", marginTop: "1rem", border: 0, borderRadius: "6px", background: "#f97316", color: "white", fontWeight: 700 },
   payments: { marginTop: "2rem" },
