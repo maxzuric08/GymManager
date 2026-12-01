@@ -74,10 +74,15 @@ export default function AdminDashboard() {
             >
               🔔
             </button>
-            <button style={styles.iconBtn}>⚙️</button>
-            <div style={styles.avatar}>
+            <button
+              type="button"
+              onClick={() => setActiveSection("dashboard")}
+              style={styles.avatar}
+              aria-label="Ir al dashboard"
+              title="Ir al dashboard"
+            >
               {(user?.username || "A").charAt(0).toUpperCase()}
-            </div>
+            </button>
           </div>
         </header>
 
@@ -153,6 +158,8 @@ const styles = {
     display: "grid",
     placeItems: "center",
     fontWeight: 700,
+    border: "none",
+    cursor: "pointer",
     boxShadow: "0 8px 20px rgba(37,99,235,0.25)",
   },
   content: {
