@@ -20,12 +20,17 @@ import {
   openMedicalCertificateFile,
   getMyPaymentsRequest,
 } from "../services/api";
-import { isFutureClassSlot } from "../utils/argentinaTime";
+import { getArgentinaDate, isFutureClassSlot } from "../utils/argentinaTime";
 
 // Mismas reglas que valida el backend al recibir el apto; acá se anticipan para
 // avisar junto al campo antes de enviar.
 const MEDICAL_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 const MEDICAL_FILE_MAX_BYTES = 5 * 1024 * 1024;
+const DAYS_PER_WEEK = 7;
+
+const addCalendarDays = (dateString, days) => new Date(
+  Date.parse(`${dateString}T00:00:00Z`) + days * 24 * 60 * 60 * 1000
+).toISOString().slice(0, 10);
 
 const validateMedicalFile = (file) => {
   if (!file) return "Elegí el archivo del apto médico antes de enviarlo.";
@@ -61,6 +66,7 @@ export default function UserDashboard() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [bookingClassId, setBookingClassId] = useState(null);
+  const [scheduleWeekOffset, setScheduleWeekOffset] = useState(0);
 
   const [confirmModal, setConfirmModal] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
@@ -270,11 +276,23 @@ export default function UserDashboard() {
   };
 
   const formatDate = (dateString) =>
-      new Date(dateString).toLocaleDateString("es-AR", {
+      new Date(`${String(dateString).slice(0, 10)}T12:00:00`).toLocaleDateString("es-AR", {
         weekday: "long",
         month: "short",
         day: "numeric",
       });
+
+  const scheduleStart = addCalendarDays(getArgentinaDate(), scheduleWeekOffset * DAYS_PER_WEEK);
+  const scheduleEnd = addCalendarDays(scheduleStart, DAYS_PER_WEEK - 1);
+  const weeklyClasses = classes
+    .filter((gymClass) => {
+      const classDate = String(gymClass.class_date || "").slice(0, 10);
+      return classDate >= scheduleStart && classDate <= scheduleEnd;
+    })
+    .sort((a, b) => (
+      String(a.class_date).localeCompare(String(b.class_date))
+      || String(a.start_time).localeCompare(String(b.start_time))
+    ));
 
   const certificateStatusText = {
     pending: "Pendiente de revision",
@@ -437,19 +455,44 @@ export default function UserDashboard() {
                 )}
               </div>
 
-              <h2 id="cartelera" style={{ marginTop: "2rem", scrollMarginTop: "1rem" }}>Cartelera de Clases Disponibles</h2>
+              <section id="cartelera" style={styles.scheduleSection}>
+                <div style={styles.scheduleHeader}>
+                  <div>
+                    <h2 style={{ margin: 0 }}>Cartelera de Clases Disponibles</h2>
+                    <p style={styles.scheduleRange} aria-live="polite">
+                      {scheduleWeekOffset === 0 ? "Próximos 7 días" : "Semana seleccionada"}: {formatDate(scheduleStart)} a {formatDate(scheduleEnd)}
+                    </p>
+                  </div>
+                  <div style={styles.scheduleControls}>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleWeekOffset((current) => Math.max(0, current - 1))}
+                      disabled={scheduleWeekOffset === 0}
+                      style={{ ...styles.scheduleButton, ...(scheduleWeekOffset === 0 ? styles.scheduleButtonDisabled : {}) }}
+                    >
+                      ← Semana anterior
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleWeekOffset((current) => current + 1)}
+                      style={styles.scheduleButton}
+                    >
+                      Semana siguiente →
+                    </button>
+                  </div>
+                </div>
 
-              <div style={styles.grid}>
-                {!loadingData && classes.length === 0 && (
+                <div style={styles.grid}>
+                {!loadingData && weeklyClasses.length === 0 && (
                     <EmptyState
                         icon="🗓️"
-                        title="No hay clases disponibles por ahora"
-                        description="Cuando el gimnasio publique nuevas clases las vas a ver acá. Mientras tanto, podés pedirle una sugerencia al asistente."
+                        title="No hay clases disponibles esta semana"
+                        description="Probá con la semana siguiente o pedile una sugerencia al asistente."
                         actionLabel="Pedir una recomendación"
                         onAction={() => goTo("recommendations")}
                     />
                 )}
-                {classes.map((cls) => {
+                {weeklyClasses.map((cls) => {
                   const isBooked = myBookings.some(
                       (booking) => booking.class_id === cls.class_id
                   );
@@ -495,7 +538,8 @@ export default function UserDashboard() {
                       </div>
                   );
                 })}
-              </div>
+                </div>
+              </section>
             </div>
         )}
 
@@ -762,6 +806,12 @@ const styles = {
     gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
     gap: "1.5rem",
   },
+  scheduleSection: { marginTop: "2rem", scrollMarginTop: "1rem" },
+  scheduleHeader: { display: "flex", justifyContent: "space-between", alignItems: "end", gap: "1rem", flexWrap: "wrap", marginBottom: "1rem" },
+  scheduleRange: { margin: "0.35rem 0 0", color: "#64748b", textTransform: "capitalize" },
+  scheduleControls: { display: "flex", gap: "0.6rem", flexWrap: "wrap" },
+  scheduleButton: { padding: "0.6rem 0.85rem", border: "1px solid #bfdbfe", borderRadius: "8px", background: "white", color: "#1d4ed8", cursor: "pointer", fontWeight: 700 },
+  scheduleButtonDisabled: { color: "#94a3b8", borderColor: "#e2e8f0", cursor: "not-allowed" },
   card: {
     background: "white",
     padding: "1.5rem",
