@@ -73,6 +73,13 @@ export default function ClassesPanel() {
     type: "error",
   });
 
+  // La gestión diaria conserva todas las clases de hoy, incluso si ya terminaron,
+  // pero no mezcla el historial de días anteriores. Ese historial se consulta
+  // desde Asistencias.
+  const visibleClasses = classes.filter((cls) => (
+    String(cls.class_date || "").slice(0, 10) >= getArgentinaDate()
+  ));
+
   const showError = (message) => {
     setError("");
     setFeedbackModal({
@@ -622,19 +629,19 @@ const handleSubmit = async (e) => {
         </thead>
 
         <tbody>
-          {classes.length === 0 ? (
+          {visibleClasses.length === 0 ? (
             <tr>
               <td colSpan="8" style={{ padding: "0.5rem" }}>
                 <EmptyState
                   icon="🗓️"
-                  title="Todavía no hay clases programadas"
-                  description="Creá la primera clase con el formulario de arriba. Si se repite cada semana, usá la opción de clase recurrente."
+                  title="No hay clases para hoy ni próximas"
+                  description="Las clases de días anteriores se consultan desde Asistencias. Podés crear una nueva clase con el formulario de arriba."
                   inTable
                 />
               </td>
             </tr>
           ) : (
-            classes.map((cls) => (
+            visibleClasses.map((cls) => (
               <tr key={cls.class_id}>
                 <td style={styles.td}>{cls.class_id}</td>
                 <td style={styles.td}>
