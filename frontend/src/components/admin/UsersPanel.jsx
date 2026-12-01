@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import Modal from "../Modal";
 import FormField from "../FormField";
+import TablePagination, { useTablePagination } from "../TablePagination";
 import { mapErrorToField } from "../../utils/fieldErrors";
 import {
   getUsersRequest,
@@ -91,6 +92,7 @@ export default function UsersPanel() {
     (plan.status === "active" || Number(plan.plan_id) === Number(formData.plan_id))
     && (!plan.is_trial || !editingUser || Number(plan.plan_id) === Number(formData.plan_id))
   ));
+  const usersPagination = useTablePagination(users);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -304,7 +306,7 @@ export default function UsersPanel() {
           </tr>
         </thead>
         <tbody>
-          {users.map((user) => (
+          {usersPagination.pageItems.map((user) => (
             <tr key={user.user_id}>
               <td style={styles.td}>{user.user_id}</td><td style={styles.td}>{user.username}</td><td style={styles.td}>{user.first_name} {user.last_name}</td><td style={styles.td}>{user.email}</td><td style={styles.td}>{user.dni}</td>
               <td style={styles.td}>
@@ -327,6 +329,7 @@ export default function UsersPanel() {
           ))}
         </tbody>
       </table>
+      <TablePagination pagination={usersPagination} itemLabel="usuarios" />
 
       {/* --- MODAL DE DESACTIVAR --- */}
       {userToDelete && (

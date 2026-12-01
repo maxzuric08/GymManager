@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import Modal from "../Modal";
 import FormField from "../FormField";
 import EmptyState from "../EmptyState";
+import TablePagination, { useTablePagination } from "../TablePagination";
 import { mapErrorToField } from "../../utils/fieldErrors";
 import { getArgentinaDate, getArgentinaTimeShort, hasClassStarted } from "../../utils/argentinaTime";
 
@@ -79,6 +80,7 @@ export default function ClassesPanel() {
   const visibleClasses = classes.filter((cls) => (
     String(cls.class_date || "").slice(0, 10) >= getArgentinaDate()
   ));
+  const classesPagination = useTablePagination(visibleClasses);
 
   const showError = (message) => {
     setError("");
@@ -641,7 +643,7 @@ const handleSubmit = async (e) => {
               </td>
             </tr>
           ) : (
-            visibleClasses.map((cls) => (
+            classesPagination.pageItems.map((cls) => (
               <tr key={cls.class_id}>
                 <td style={styles.td}>{cls.class_id}</td>
                 <td style={styles.td}>
@@ -678,6 +680,7 @@ const handleSubmit = async (e) => {
           )}
         </tbody>
       </table>
+      <TablePagination pagination={classesPagination} itemLabel="clases" />
       {classToDelete && (
                     <div style={styles.modalOverlay}>
                       <div style={styles.modal}>

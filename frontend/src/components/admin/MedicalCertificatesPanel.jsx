@@ -7,6 +7,7 @@ import {
 } from "../../services/api";
 import EmptyState from "../EmptyState";
 import FormField from "../FormField";
+import TablePagination, { useTablePagination } from "../TablePagination";
 
 export default function MedicalCertificatesPanel() {
     const [certificates, setCertificates] = useState([]);
@@ -75,6 +76,7 @@ export default function MedicalCertificatesPanel() {
         approved: "Aprobado",
         rejected: "Rechazado",
     };
+    const certificatesPagination = useTablePagination(certificates, 6, statusFilter);
 
     return (
         <div>
@@ -120,7 +122,7 @@ export default function MedicalCertificatesPanel() {
                 </thead>
 
                 <tbody>
-                {certificates.map((certificate) => (
+                {certificatesPagination.pageItems.map((certificate) => (
                     <tr key={certificate.medical_certificate_id}>
                         <td style={styles.td}>
                             {certificate.first_name} {certificate.last_name}
@@ -165,6 +167,7 @@ export default function MedicalCertificatesPanel() {
                 ))}
                 </tbody>
             </table>
+            <TablePagination pagination={certificatesPagination} itemLabel="aptos médicos" />
 
             {certificates.length === 0 && (
                 <EmptyState icon="🩺" title="No hay aptos médicos para mostrar" description="Cuando un socio suba su apto médico, aparecerá acá para que lo apruebes o lo rechaces." compact />

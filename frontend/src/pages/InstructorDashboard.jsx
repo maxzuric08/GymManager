@@ -12,6 +12,7 @@ import {
 } from "../services/api";
 import { getArgentinaDate, hasClassStarted } from "../utils/argentinaTime";
 import EmptyState from "../components/EmptyState";
+import TablePagination, { useTablePagination } from "../components/TablePagination";
 
 const STATUS_LABELS = {
   present: { label: "Presente", color: "#22c55e" },
@@ -223,6 +224,7 @@ export default function InstructorDashboard() {
   };
 
   const summary = overview.summary || {};
+  const historyPagination = useTablePagination(overview.classes, 6, `${dateFrom}:${dateTo}`);
   const today = formatInputDate(currentDateTime);
   return (
     <div style={styles.container}>
@@ -402,7 +404,7 @@ export default function InstructorDashboard() {
                     <EmptyState icon="✅" title="No hay clases en este período" description="Cambiá el rango de fechas para ver tu historial de asistencia." inTable />
                   </td></tr>
                 )}
-                {overview.classes.map((row) => (
+                {historyPagination.pageItems.map((row) => (
                   <tr key={row.class_id}>
                     <td style={styles.td}><strong>{row.class_name}</strong></td>
                     <td style={styles.td}>{row.class_date ? new Date(`${getClassDate(row.class_date)}T00:00:00`).toLocaleDateString("es-AR") : "-"}</td>
@@ -421,6 +423,7 @@ export default function InstructorDashboard() {
                 ))}
               </tbody>
             </table>
+            <TablePagination pagination={historyPagination} itemLabel="clases" />
             {loadingHistory && <p style={styles.empty}>Cargando...</p>}
           </div>
         </div>

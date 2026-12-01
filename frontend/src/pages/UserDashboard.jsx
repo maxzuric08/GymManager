@@ -5,6 +5,7 @@ import RecommendationsPanel from "../components/user/RecommendationsPanel";
 import Modal from "../components/Modal";
 import EmptyState from "../components/EmptyState";
 import FormField from "../components/FormField";
+import TablePagination, { useTablePagination } from "../components/TablePagination";
 import MemberSummary from "../components/user/MemberSummary";
 import {
   getPlansRequest,
@@ -286,6 +287,8 @@ export default function UserDashboard() {
     cancelled: "Cancelado",
     error: "Error",
   };
+
+  const paymentsPagination = useTablePagination(myPayments);
 
   return (
       <div style={styles.container}>
@@ -646,7 +649,7 @@ export default function UserDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {myPayments.map((p) => (
+                    {paymentsPagination.pageItems.map((p) => (
                       <tr key={p.payment_id}>
                         <td style={styles.ptd}>{p.payment_id}</td>
                         <td style={styles.ptd}>{p.plan_type || "-"}</td>
@@ -679,6 +682,7 @@ export default function UserDashboard() {
                     ))}
                   </tbody>
                 </table>
+                <TablePagination pagination={paymentsPagination} itemLabel="pagos" />
               </div>
             )}
           </div>

@@ -6,6 +6,7 @@ import {
   saveClassAttendanceRequest,
 } from "../../services/api";
 import EmptyState from "../EmptyState";
+import TablePagination, { useTablePagination } from "../TablePagination";
 
 const STATUS_OPTIONS = [
   { value: "present", label: "Presente" },
@@ -114,6 +115,7 @@ export default function AttendancePanel() {
   };
 
   const summary = overview.summary || {};
+  const classesPagination = useTablePagination(overview.classes, 6, `${dateFrom}:${dateTo}`);
 
   return (
     <div>
@@ -177,7 +179,7 @@ export default function AttendancePanel() {
                 <EmptyState icon="✅" title="No hay clases en este período" description="Cambiá el rango de fechas para ver la asistencia de otras clases." inTable />
               </td></tr>
             )}
-            {overview.classes.map((gymClass) => (
+            {classesPagination.pageItems.map((gymClass) => (
               <tr key={gymClass.class_id}>
                 <td style={styles.td}><strong>{gymClass.class_name}</strong></td>
                 <td style={styles.td}>{formatClassDate(gymClass.class_date)}</td>
@@ -201,6 +203,7 @@ export default function AttendancePanel() {
             ))}
           </tbody>
         </table>
+        <TablePagination pagination={classesPagination} itemLabel="clases" />
         {loading && <p style={styles.empty}>Cargando asistencias...</p>}
       </div>
 

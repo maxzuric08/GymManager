@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import EmptyState from "../EmptyState";
+import TablePagination, { useTablePagination } from "../TablePagination";
 import { createCheckoutRequest, getMyPaymentsRequest } from "../../services/api";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
@@ -64,6 +65,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
   const hasPendingPayment = data?.payments?.some(
     (payment) => payment.payment_status === "pending"
   );
+  const paymentsPagination = useTablePagination(data?.payments || []);
 
   useEffect(() => {
     if (!hasPendingPayment) return undefined;
@@ -194,7 +196,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
           <div style={styles.tableWrap}>
             <table style={styles.table}>
               <thead><tr><th style={styles.cell}>Fecha</th><th style={styles.cell}>Plan</th><th style={styles.cell}>Monto</th><th style={styles.cell}>Estado</th></tr></thead>
-              <tbody>{data.payments.map((payment) => (
+              <tbody>{paymentsPagination.pageItems.map((payment) => (
                 <tr key={payment.payment_id}>
                   <td style={styles.cell}>{formatDate(payment.payment_date)}</td>
                   <td style={styles.cell}>{payment.plan_type || "-"}</td>
@@ -203,6 +205,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
                 </tr>
               ))}</tbody>
             </table>
+            <TablePagination pagination={paymentsPagination} itemLabel="pagos" />
           </div>
         </section>
       )}
