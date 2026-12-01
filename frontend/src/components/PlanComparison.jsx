@@ -17,11 +17,13 @@ const cardStyle = (plan) => {
 
 // Catálogo operativo: en administración cada tarjeta abre directamente la edición.
 export default function PlanComparison({ plans, onSelect, currentPlanId = null }) {
-  const visiblePlans = plans.filter((plan) => (
-    plan.status === "active"
-    && !plan.is_trial
-    && !LEGACY_OR_TRIAL_NAMES.has(plan.plan_type.trim().toLowerCase())
-  ));
+  const visiblePlans = plans
+    .filter((plan) => (
+      plan.status === "active"
+      && !plan.is_trial
+      && !LEGACY_OR_TRIAL_NAMES.has(plan.plan_type.trim().toLowerCase())
+    ))
+    .sort((a, b) => Number(a.cost) - Number(b.cost));
   if (!visiblePlans.length) return null;
 
   const selectPlan = (plan) => onSelect?.(plan);
