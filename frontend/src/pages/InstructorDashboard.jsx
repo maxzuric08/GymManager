@@ -12,6 +12,8 @@ import {
 } from "../services/api";
 import { getArgentinaDate, hasClassStarted } from "../utils/argentinaTime";
 import EmptyState from "../components/EmptyState";
+import TablePagination from "../components/TablePagination";
+import { useTablePagination } from "../hooks/useTablePagination";
 
 const STATUS_LABELS = {
   present: { label: "Presente", color: "#22c55e" },
@@ -223,7 +225,11 @@ export default function InstructorDashboard() {
   };
 
   const summary = overview.summary || {};
+  const historyPagination = useTablePagination(overview.classes, 6, `${dateFrom}:${dateTo}`);
   const today = formatInputDate(currentDateTime);
+  // La agenda muestra lo que todavía forma parte de la jornada o viene después.
+  // Las clases de días anteriores quedan disponibles exclusivamente en Historial.
+  const agendaClasses = myClasses.filter((cls) => getClassDate(cls.class_date) >= today);
   return (
     <div style={styles.container}>
       <div style={styles.header}>
@@ -268,6 +274,9 @@ export default function InstructorDashboard() {
                 setAvailabilityDraft(savedAvailability);
                 setEditingAvailability(false);
               }} style={styles.cancelAvailBtn}>Cancelar</button>
+              <small style={{ flexBasis: "100%", color: "#64748b" }}>
+                Solo se te pueden asignar clases dentro de este horario. La hora de fin tiene que ser posterior a la de inicio.
+              </small>
             </div>
           )}
         </div>
@@ -286,10 +295,10 @@ export default function InstructorDashboard() {
       {/* ===== AGENDA TAB ===== */}
       {activeTab === "agenda" && (
         <div style={styles.grid}>
-          {myClasses.length === 0 ? (
-            <EmptyState icon="🗓️" title="No tenés clases asignadas por el momento" description="Cuando el gimnasio te asigne una clase, la vas a ver acá con su horario y sus alumnos. Revisá que tu disponibilidad horaria esté al día." />
+          {agendaClasses.length === 0 ? (
+            <EmptyState icon="🗓️" title="No tenés clases para hoy ni próximas" description="Las clases de días anteriores se consultan desde Historial de Asistencia. Cuando te asignen una nueva, aparecerá acá." />
           ) : (
-            myClasses.map((cls) => {
+            agendaClasses.map((cls) => {
               const classDate = getClassDate(cls.class_date);
               const isPast = classDate < today;
               const isToday = classDate === today;
@@ -399,7 +408,7 @@ export default function InstructorDashboard() {
                     <EmptyState icon="✅" title="No hay clases en este período" description="Cambiá el rango de fechas para ver tu historial de asistencia." inTable />
                   </td></tr>
                 )}
-                {overview.classes.map((row) => (
+                {historyPagination.pageItems.map((row) => (
                   <tr key={row.class_id}>
                     <td style={styles.td}><strong>{row.class_name}</strong></td>
                     <td style={styles.td}>{row.class_date ? new Date(`${getClassDate(row.class_date)}T00:00:00`).toLocaleDateString("es-AR") : "-"}</td>
@@ -418,6 +427,7 @@ export default function InstructorDashboard() {
                 ))}
               </tbody>
             </table>
+            <TablePagination pagination={historyPagination} itemLabel="clases" />
             {loadingHistory && <p style={styles.empty}>Cargando...</p>}
           </div>
         </div>
@@ -457,6 +467,7 @@ export default function InstructorDashboard() {
                         <td style={styles.mtd}>{student.dni || "-"}</td>
                         <td style={styles.mtd}>
                           <select
+                            aria-label={`Asistencia de ${student.first_name} ${student.last_name}`}
                             value={attendanceData[student.booking_id]?.status || ""}
                             onChange={(e) => setAttendanceData((prev) => ({ ...prev, [student.booking_id]: { ...prev[student.booking_id], status: e.target.value } }))}
                             style={{ padding: "4px 8px", borderRadius: "6px", border: "1px solid #ccc", fontWeight: "bold", color: STATUS_LABELS[attendanceData[student.booking_id]?.status]?.color || "#64748b" }}
@@ -469,6 +480,7 @@ export default function InstructorDashboard() {
                         </td>
                         <td style={styles.mtd}>
                           <input
+                            aria-label={`Observaciones sobre ${student.first_name} ${student.last_name}`}
                             placeholder="Observaciones (opcional)"
                             value={attendanceData[student.booking_id]?.notes || ""}
                             onChange={(e) => setAttendanceData((prev) => ({ ...prev, [student.booking_id]: { ...prev[student.booking_id], notes: e.target.value } }))}

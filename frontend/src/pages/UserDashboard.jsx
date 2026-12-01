@@ -4,6 +4,9 @@ import MembershipPanel from "../components/user/MembershipPanel";
 import RecommendationsPanel from "../components/user/RecommendationsPanel";
 import Modal from "../components/Modal";
 import EmptyState from "../components/EmptyState";
+import FormField from "../components/FormField";
+import TablePagination from "../components/TablePagination";
+import { useTablePagination } from "../hooks/useTablePagination";
 import MemberSummary from "../components/user/MemberSummary";
 import {
   getPlansRequest,
@@ -18,6 +21,20 @@ import {
   getMyPaymentsRequest,
 } from "../services/api";
 import { isFutureClassSlot } from "../utils/argentinaTime";
+
+// Mismas reglas que valida el backend al recibir el apto; acá se anticipan para
+// avisar junto al campo antes de enviar.
+const MEDICAL_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+const MEDICAL_FILE_MAX_BYTES = 5 * 1024 * 1024;
+
+const validateMedicalFile = (file) => {
+  if (!file) return "Elegí el archivo del apto médico antes de enviarlo.";
+  if (!MEDICAL_FILE_TYPES.includes(file.type)) return "El formato no está permitido. Subí un PDF, JPG, PNG o WebP.";
+  if (file.size > MEDICAL_FILE_MAX_BYTES) {
+    return `El archivo no puede superar 5 MB (tamaño actual: ${(file.size / 1024 / 1024).toFixed(2)} MB).`;
+  }
+  return "";
+};
 
 export default function UserDashboard() {
   const navigate = useNavigate();
@@ -35,6 +52,7 @@ export default function UserDashboard() {
 
   const [medicalCertificate, setMedicalCertificate] = useState(null);
   const [medicalFile, setMedicalFile] = useState(null);
+  const [medicalFileError, setMedicalFileError] = useState("");
   const [uploadingMedicalCertificate, setUploadingMedicalCertificate] = useState(false);
   const [myPayments, setMyPayments] = useState([]);
   const [membership, setMembership] = useState(null);
@@ -122,6 +140,12 @@ export default function UserDashboard() {
     setError("");
   };
 
+  // El backend es quien valida la regla; acá solo se anticipa para explicarla.
+  const currentPlan = plans.find(
+    (plan) => Number(plan.plan_id) === Number(membership?.plan_id ?? currentUser.plan_id)
+  );
+  const planIncludesPremium = Boolean(currentPlan?.includes_premium);
+
   const handleBookClass = async (classId) => {
     if (bookingClassId !== null) return;
     clearMessages();
@@ -183,10 +207,12 @@ export default function UserDashboard() {
 
     if (uploadingMedicalCertificate) return;
 
-    if (!medicalFile) {
-      setError("Selecciona un archivo.");
+    const fileError = validateMedicalFile(medicalFile);
+    if (fileError) {
+      setMedicalFileError(fileError);
       return;
     }
+    setMedicalFileError("");
 
     try {
       setUploadingMedicalCertificate(true);
@@ -203,7 +229,8 @@ export default function UserDashboard() {
       setMedicalFile(null);
       await fetchMedicalCertificate();
     } catch (err) {
-      setError(err.message);
+      // Los rechazos del backend (formato, tamaño, contenido) se asocian al campo del archivo.
+      setMedicalFileError(err.message);
       setMessage("");
     } finally {
       setUploadingMedicalCertificate(false);
@@ -261,6 +288,8 @@ export default function UserDashboard() {
     cancelled: "Cancelado",
     error: "Error",
   };
+
+  const paymentsPagination = useTablePagination(myPayments);
 
   return (
       <div style={styles.container}>
@@ -426,10 +455,14 @@ export default function UserDashboard() {
                   );
                   const isBooking = bookingClassId === cls.class_id;
                   const bookingInProgress = bookingClassId !== null;
+                  const premiumLocked = Boolean(cls.is_premium) && Boolean(currentUser.plan_id) && !planIncludesPremium;
 
                   return (
                       <div key={cls.class_id} style={styles.card}>
-                        <h3 style={{ margin: "0 0 10px 0" }}>{cls.class_name}</h3>
+                        <h3 style={{ margin: "0 0 10px 0" }}>
+                          {cls.class_name}
+                          {cls.is_premium && <span style={styles.premiumBadge}>Premium</span>}
+                        </h3>
                         <p>
                     <span style={{ textTransform: "capitalize" }}>
                       {formatDate(cls.class_date)}
@@ -442,8 +475,14 @@ export default function UserDashboard() {
                           <p style={{ color: "#64748b", fontSize: "0.9rem" }}>Cupo: {cls.capacity} personas</p>
                         ) : null}
 
+                        {premiumLocked && (
+                          <p role="note" style={styles.premiumNotice}>
+                            Clase premium: tu plan {currentPlan?.plan_type || "actual"} no la incluye. Cambiá a un plan con clases premium para reservarla.
+                          </p>
+                        )}
+
                         <button
-                            onClick={() => handleBookClass(cls.class_id)}
+                            onClick={() => (premiumLocked ? goTo("membership") : handleBookClass(cls.class_id))}
                             disabled={isBooked || bookingInProgress}
                             style={{
                               ...styles.button,
@@ -451,7 +490,7 @@ export default function UserDashboard() {
                               cursor: (isBooked || bookingInProgress) ? "not-allowed" : "pointer",
                             }}
                         >
-                          {isBooked ? "Ya estas anotado" : isBooking ? "Reservando..." : "Reservar Lugar"}
+                          {isBooked ? "Ya estas anotado" : isBooking ? "Reservando..." : premiumLocked ? "Ver planes con premium" : "Reservar Lugar"}
                         </button>
                       </div>
                   );
@@ -529,13 +568,19 @@ export default function UserDashboard() {
                       {medicalCertificate?.status === "rejected" ? "Enviar nuevo apto" : "Subir nuevo apto"}
                     </h3>
 
-                    <input
-                        type="file"
-                        accept=".pdf,image/png,image/jpeg,image/webp"
-                        disabled={uploadingMedicalCertificate}
-                        onChange={(e) => setMedicalFile(e.target.files[0] || null)}
-                        style={styles.input}
-                    />
+                    <FormField id="medical-certificate-file" label="Archivo del apto médico" required help="PDF, JPG, PNG o WebP de hasta 5 MB. Lo revisa el gimnasio antes de habilitarte a reservar." error={medicalFileError}>
+                        <input
+                            type="file"
+                            accept=".pdf,image/png,image/jpeg,image/webp"
+                            disabled={uploadingMedicalCertificate}
+                            onChange={(e) => {
+                                const file = e.target.files[0] || null;
+                                setMedicalFile(file);
+                                setMedicalFileError(file ? validateMedicalFile(file) : "");
+                            }}
+                            style={styles.input}
+                        />
+                    </FormField>
 
                     <button
                         type="submit"
@@ -605,7 +650,7 @@ export default function UserDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {myPayments.map((p) => (
+                    {paymentsPagination.pageItems.map((p) => (
                       <tr key={p.payment_id}>
                         <td style={styles.ptd}>{p.payment_id}</td>
                         <td style={styles.ptd}>{p.plan_type || "-"}</td>
@@ -638,6 +683,7 @@ export default function UserDashboard() {
                     ))}
                   </tbody>
                 </table>
+                <TablePagination pagination={paymentsPagination} itemLabel="pagos" />
               </div>
             )}
           </div>
@@ -647,6 +693,8 @@ export default function UserDashboard() {
 }
 
 const styles = {
+  premiumBadge: { marginLeft: "8px", padding: "2px 8px", borderRadius: "999px", background: "#fef3c7", color: "#92400e", fontSize: "0.72rem", fontWeight: 700, verticalAlign: "middle" },
+  premiumNotice: { margin: "0 0 10px", padding: "8px 10px", borderRadius: "6px", background: "#fef3c7", color: "#92400e", fontSize: "0.85rem", lineHeight: 1.4 },
   container: {
     padding: "2rem",
     backgroundColor: "#f5f7fb",

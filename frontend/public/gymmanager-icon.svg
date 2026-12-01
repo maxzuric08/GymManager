@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GymManager">
+  <defs>
+    <linearGradient id="ring" x1="12" y1="9" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#18d7df"/>
+      <stop offset=".48" stop-color="#65e63e"/>
+      <stop offset="1" stop-color="#0b5ed7"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="19" y1="32" x2="46" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0b5ed7"/>
+      <stop offset=".5" stop-color="#65e63e"/>
+      <stop offset="1" stop-color="#0b5ed7"/>
+    </linearGradient>
+  </defs>
+  <path d="M45.5 15.5A20 20 0 1 0 50 40" fill="none" stroke="url(#ring)" stroke-linecap="round" stroke-width="8"/>
+  <path d="M20 32h25" stroke="url(#bar)" stroke-linecap="round" stroke-width="5"/>
+  <g stroke-linecap="round">
+    <path d="M18 25v14M21 22.5v19M43 22.5v19M46 25v14" stroke="#16c8d8" stroke-width="3.5"/>
+    <path d="M19.5 25v14M44.5 25v14" stroke="#65e63e" stroke-width="3"/>
+  </g>
+</svg>

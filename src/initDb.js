@@ -64,9 +64,26 @@ const initializeDatabase = async (db = pool) => {
       ALTER TABLE plans
       ADD COLUMN IF NOT EXISTS duration_value INTEGER DEFAULT 1,
       ADD COLUMN IF NOT EXISTS duration_unit VARCHAR(20) DEFAULT 'months',
-      ADD COLUMN IF NOT EXISTS is_trial BOOLEAN NOT NULL DEFAULT FALSE;
+      ADD COLUMN IF NOT EXISTS is_trial BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS includes_premium BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS premium_monthly_limit INTEGER;
+
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'plans_premium_monthly_limit_check') THEN
+          ALTER TABLE plans ADD CONSTRAINT plans_premium_monthly_limit_check
+          CHECK (premium_monthly_limit IS NULL OR premium_monthly_limit >= 1);
+        END IF;
+      END $$;
     `);
-    console.log("✓ duration_value and duration_unit columns added to plans");
+    console.log("✓ plan duration and premium limits columns added");
+
+    // Clases estándar por defecto: las existentes siguen disponibles para todos los planes.
+    await db.query(`
+      ALTER TABLE classes
+      ADD COLUMN IF NOT EXISTS is_premium BOOLEAN NOT NULL DEFAULT FALSE;
+    `);
+    console.log("✓ is_premium column added to classes");
 
     // Add status column to instructors table
     await db.query(`

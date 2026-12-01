@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import Modal from "../Modal";
 import FormField from "../FormField";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 import { mapErrorToField } from "../../utils/fieldErrors";
 import {
   getBranchesRequest,
@@ -41,6 +43,7 @@ export default function InstructorsPanel() {
     first_name: "", last_name: "", dni: "", birth_date: "", branch_id: "",
     available_from: "", available_to: ""
   });
+  const instructorsPagination = useTablePagination(instructors);
 
   const fetchInstructors = async () => {
     try {
@@ -278,7 +281,7 @@ export default function InstructorsPanel() {
           </tr>
         </thead>
         <tbody>
-          {instructors.map((instructor) => (
+          {instructorsPagination.pageItems.map((instructor) => (
             <tr key={instructor.instructor_id}>
               <td style={styles.td}>{instructor.instructor_id}</td>
               <td style={styles.td}>{instructor.first_name || instructor.username} {instructor.last_name}</td>
@@ -297,6 +300,7 @@ export default function InstructorsPanel() {
           ))}
         </tbody>
       </table>
+      <TablePagination pagination={instructorsPagination} itemLabel="instructores" />
 
       {/* --- MODAL DE DESACTIVAR --- */}
       {instructorToDelete && (

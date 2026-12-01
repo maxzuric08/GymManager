@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import EmptyState from "../EmptyState";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 import { createCheckoutRequest, getMyPaymentsRequest } from "../../services/api";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
@@ -24,6 +26,12 @@ const describeLimit = (classLimit) => {
   if (classLimit === null || classLimit === undefined) return "Sin límite de reservas";
   const n = Number(classLimit);
   return `Hasta ${n} reserva${n === 1 ? "" : "s"} futura${n === 1 ? "" : "s"} activa${n === 1 ? "" : "s"} a la vez`;
+};
+
+const describePremiumLimit = (plan) => {
+  if (!plan?.includes_premium) return "Solo clases estándar";
+  if (plan.premium_monthly_limit === null || plan.premium_monthly_limit === undefined) return "Clases premium sin límite mensual";
+  return `Hasta ${plan.premium_monthly_limit} clase${Number(plan.premium_monthly_limit) === 1 ? "" : "s"} premium por mes`;
 };
 
 const daysUntilExpiry = (expirationDate) => {
@@ -58,6 +66,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
   const hasPendingPayment = data?.payments?.some(
     (payment) => payment.payment_status === "pending"
   );
+  const paymentsPagination = useTablePagination(data?.payments || []);
 
   useEffect(() => {
     if (!hasPendingPayment) return undefined;
@@ -126,6 +135,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
           <h2 style={styles.heading}>{membership?.plan_type || "Sin membresía activa"}</h2>
           {hasActivePlan && <p style={styles.muted}>Vigencia: {formatDate(membership?.plan_expiration_date)}</p>}
           {hasActivePlan && <p style={styles.muted}>{describeLimit(membership.class_limit)}</p>}
+          {hasActivePlan && membership?.includes_premium && <p style={styles.muted}>{describePremiumLimit(membership)}</p>}
           {hasActivePlan && days !== null && days <= 5 && days >= 0 && (
             <p style={styles.expiryWarning}>⚠ Vence en {days === 0 ? "hoy" : `${days} día${days === 1 ? "" : "s"}`} — podés renovar ahora</p>
           )}
@@ -164,6 +174,9 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
               <p style={styles.price}>{money.format(plan.cost)}</p>
               <p style={styles.muted}>{plan.duration || `${plan.duration_value} ${plan.duration_unit}`}</p>
               <p style={styles.limit}>{describeLimit(plan.class_limit)}</p>
+              <p style={plan.includes_premium ? styles.premiumIncluded : styles.premiumExcluded}>
+                {plan.includes_premium ? `✓ ${describePremiumLimit(plan)}` : "Solo clases estándar"}
+              </p>
               <p>{plan.benefits}</p>
               <button
                 type="button"
@@ -184,7 +197,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
           <div style={styles.tableWrap}>
             <table style={styles.table}>
               <thead><tr><th style={styles.cell}>Fecha</th><th style={styles.cell}>Plan</th><th style={styles.cell}>Monto</th><th style={styles.cell}>Estado</th></tr></thead>
-              <tbody>{data.payments.map((payment) => (
+              <tbody>{paymentsPagination.pageItems.map((payment) => (
                 <tr key={payment.payment_id}>
                   <td style={styles.cell}>{formatDate(payment.payment_date)}</td>
                   <td style={styles.cell}>{payment.plan_type || "-"}</td>
@@ -193,6 +206,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
                 </tr>
               ))}</tbody>
             </table>
+            <TablePagination pagination={paymentsPagination} itemLabel="pagos" />
           </div>
         </section>
       )}
@@ -234,6 +248,8 @@ const styles = {
   eyebrow: { margin: 0, color: "#64748b", fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase" },
   heading: { margin: "0.35rem 0", color: "#0f172a" },
   muted: { color: "#64748b" },
+  premiumIncluded: { margin: "4px 0", fontWeight: 600, color: "#92400e", fontSize: "0.9rem" },
+  premiumExcluded: { margin: "4px 0", color: "#64748b", fontSize: "0.9rem" },
   limit: { margin: "4px 0", fontWeight: 600, color: "#0f766e", fontSize: "0.9rem" },
   expiryWarning: { margin: "8px 0 0", color: "#92400e", background: "#fef3c7", padding: "6px 10px", borderRadius: "6px", fontSize: "0.88rem", fontWeight: 600 },
   notice: { maxWidth: "420px", margin: 0, color: "#475569" },

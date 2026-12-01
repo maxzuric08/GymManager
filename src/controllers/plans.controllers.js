@@ -41,8 +41,8 @@ const createPlan =  async (req, res) => {
         }
 
         const result = await pool.query(
-            `INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+            `INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium, premium_monthly_limit)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8, COALESCE($9, FALSE), $10)
              RETURNING *`,
             [
                 values.plan_type,
@@ -52,7 +52,9 @@ const createPlan =  async (req, res) => {
                 values.class_limit,
                 values.status,
                 values.duration_value,
-                values.duration_unit
+                values.duration_unit,
+                values.includes_premium,
+                values.premium_monthly_limit
             ]
         );
 
@@ -86,8 +88,10 @@ const updatePlan =  async (req, res) => {
                  benefits = $4,
                  class_limit = $5,
                  duration_value = $6,
-                 duration_unit = $7
-             WHERE plan_id = $8
+                 duration_unit = $7,
+                 includes_premium = COALESCE($8, includes_premium),
+                 premium_monthly_limit = CASE WHEN COALESCE($8, includes_premium) THEN $9 ELSE NULL END
+             WHERE plan_id = $10
              RETURNING *`,
             [
                 values.plan_type,
@@ -97,6 +101,8 @@ const updatePlan =  async (req, res) => {
                 values.class_limit,
                 values.duration_value,
                 values.duration_unit,
+                values.includes_premium,
+                values.premium_monthly_limit,
                 id
             ]
         );

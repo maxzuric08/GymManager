@@ -35,6 +35,8 @@ En el dashboard configurá los siguientes valores como secretos, nunca en Git:
 | `DEMO_ADMIN_USERNAME`, `DEMO_ADMIN_PASSWORD` | Cuenta administrativa privada para la demostración. |
 | `DEMO_USER_USERNAME`, `DEMO_USER_PASSWORD`, `DEMO_USER_EMAIL`, `DEMO_USER_DNI` | Socio privado sin membresía, destinado al checkout sandbox. |
 | `DEMO_MEMBER_USERNAME`, `DEMO_MEMBER_PASSWORD`, `DEMO_MEMBER_EMAIL`, `DEMO_MEMBER_DNI` | Socio privado con plan activo y una reserva para mostrar el dashboard poblado. |
+| `DEMO_INSTRUCTOR_USERNAME`, `DEMO_INSTRUCTOR_PASSWORD` | Cuenta privada del instructor activo para demostrar historial y asistencia. |
+| `DEMO_NOTIFICATION_EMAIL` | Buzón de prueba controlado por el equipo que recibe los recordatorios de vencimiento del escenario demo. |
 | `DB_SSL` | Definila en `true` únicamente si la URL de PostgreSQL elegida exige TLS. |
 
 `VITE_API_URL` es la única variable del frontend y debe contener la URL pública
@@ -77,6 +79,13 @@ de evidencia.
    El hook inicial ejecuta una única vez `npm run db:seed-demo`, con los datos
    privados configurados en Render. Para repetirlo de forma intencional, usá
    la Shell de Render y ejecutá `npm run db:seed-demo`.
+
+El seed de Render requiere también `DEMO_INSTRUCTOR_USERNAME`,
+`DEMO_INSTRUCTOR_PASSWORD` y `DEMO_NOTIFICATION_EMAIL`. Este último debe ser
+un buzón de prueba que controle el equipo; el socio demo por vencer vence al
+día siguiente para que el recordatorio manual pueda entregarse. No asignes
+valores de muestra a estas variables: las credenciales y direcciones reales
+permanecen únicamente en el dashboard de Render.
 
 Para rollback, seleccioná el último deploy saludable de cada servicio en
 Render y hacé **Rollback**. La base de datos es persistente: no se elimina ni
@@ -126,9 +135,17 @@ También se puede lanzar desde GitHub: **Actions → Smoke test de producción �
 ## Entorno local con Docker
 
 Al usar `docker compose` en desarrollo, Docker carga el esquema y los datos
-de demostración de `database/seed.sql` mediante `compose.override.yaml`. La
-cuenta administrativa inicial es `admin1` con contraseña `123456` y el socio
-demo es `juan123` con contraseña `123456`; estas cuentas son solo locales.
+de demostración de `database/seed.sql` mediante `compose.override.yaml`. Las
+credenciales locales son ficticias y solo sirven para desarrollo:
+
+| Rol | Usuario | Contraseña | Escenario |
+| --- | --- | --- | --- |
+| Administrador | `mariana.gomez` | `123456` | Clases, asistencia, pagos y notificaciones. |
+| Instructor | `sofia.romero` | `123456` | Historial y asistencia de Yoga. |
+| Socio activo | `valentina.rojas` | `123456` | Plan Premium, apto aprobado y reserva futura. |
+| Socio sin plan | `lucas.perez` | `123456` | Selección de plan y checkout sandbox. |
+| Socio por vencer | `bruno.silva` | `123456` | Aviso de vencimiento y renovación. |
+| Socio vencido | `elena.torres` | `123456` | Membresía vencida e historial de pago. |
 
 `compose.yaml` no carga datos demo. Para un despliegue productivo usá solo ese
 archivo: `docker compose -f compose.yaml up -d`.
@@ -162,10 +179,10 @@ docker compose logs -f backend
 ```
 
 En la primera creación del volumen, PostgreSQL ejecuta `database/gymmanager.sql`
-y, en desarrollo, `database/seed.sql`. El seed incluye tres clases futuras
-disponibles, una clase llena, un instructor inactivo y una clase histórica. Las
-fechas se calculan con la hora de Argentina, por lo que las clases disponibles
-siempre comienzan a partir del día siguiente.
+y, en desarrollo, `database/seed.sql`. El escenario contiene una única **Sede
+Activo**, planes Básico/Premium, una serie semanal, clases futuras con cupo, una
+clase premium llena, un instructor inactivo y clases históricas con asistencia.
+Las fechas se calculan con la hora de Argentina.
 
 ### Detener y reiniciar
 
@@ -190,19 +207,19 @@ docker compose up --build -d
 
 ### Reaplicar los datos demo
 
-El seed se puede ejecutar más de una vez sin duplicar sus instructores, clases
-ni reservas. Para restablecer o actualizar los datos demo sobre un volumen ya
-existente, ejecutá:
+El seed se puede ejecutar más de una vez sin duplicar sus entidades: actualiza
+las fechas relativas y conserva las mismas claves funcionales para socios,
+clases, reservas, pagos y ejecuciones de notificación. Para restablecer o
+actualizar los datos demo sobre un volumen ya existente, ejecutá:
 
 ```powershell
 docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/02-demo-seed.sql'
 ```
 
-Las clases futuras se agregan según la fecha de cada ejecución; las que ya
-coinciden en instructor, horario y fecha se conservan sin duplicarse.
-
-Para la demo del 01/12/2026, reinicializá o reaplicá el seed ese día: Yoga,
-Funcional y Pilates quedarán programadas del 02/12 al 04/12.
+Para reunir evidencia, recorré los tres roles de la tabla, comprobá la clase
+llena y las clases con cupo, revisá asistencia y pagos desde Administración, y
+consultá el historial de notificaciones. El seed no envía correos ni cobra
+pagos: los registros sandbox ya están finalizados.
 
 ### Inicializaciones incrementales
 
@@ -234,6 +251,7 @@ Cada plan define reglas estructuradas que el backend valida al crearlo o editarl
 | Costo | Número entre 0 y 99.999.999,99 | Precio total en pesos |
 | Duración y unidad | Entero mayor a 0 en minutos (hasta 1440), días (3650), semanas (520) o meses (120) | Define el vencimiento; el texto de duración se genera solo |
 | Límite de reservas | Entero mayor o igual a 1, o vacío | Máximo de reservas futuras activas a la vez |
+| Clases premium | Incluidas o no (por defecto, no) | Si el plan puede reservar clases premium; las estándar están disponibles para todos |
 | Beneficios | Texto opcional de hasta 500 caracteres | Se muestra al socio y en el mail de confirmación |
 
 **Límite vacío = sin límite.** El socio puede tener cualquier cantidad de reservas futuras activas. El valor 0 no se admite. Cancelar una reserva libera un lugar del límite.
@@ -241,6 +259,21 @@ Cada plan define reglas estructuradas que el backend valida al crearlo o editarl
 Si se baja el límite de un plan que ya tienen socios, no se les cancelan las reservas existentes: el nuevo límite solo impide reservar más hasta volver a quedar por debajo.
 
 Cuando una reserva se bloquea por el límite, el socio ve cuál es su plan, cuál es el límite y cuántas reservas activas ya tiene.
+
+#### Clases premium
+
+Cada clase es **estándar** (por defecto) o **premium**, y el administrador lo elige al crearla o editarla. Cada plan indica si incluye clases premium.
+
+| Plan del socio | Clase estándar | Clase premium |
+| --- | --- | --- |
+| Sin clases premium (por ejemplo Básico) | Puede reservar | Rechazada con `403` y `code: "PREMIUM_REQUIRED"` |
+| Con clases premium (por ejemplo Premium) | Puede reservar | Puede reservar si hay cupo y cumple las demás reglas |
+
+- **La regla se valida solo en el backend** (`POST /bookings`), antes de contar cupo o límite de reservas. El frontend la explica (insignia "Premium", aviso en la cartelera y matriz "Qué incluye cada plan"), pero no es la fuente de verdad.
+- **Valores por defecto:** la migración (`src/initDb.js`, idempotente) agrega `plans.includes_premium` y `classes.is_premium` en `FALSE`. Las clases y planes existentes quedan estándar, así que ninguna reserva actual se rompe.
+- Al editar un plan o una clase sin enviar el campo, se conserva el valor actual.
+- **Reservas ya confirmadas:** marcar una clase como premium, o cambiar de plan, no cancela reservas existentes; la regla se aplica a las reservas nuevas.
+- **Datos demo** (`database/seed.sql`): planes Básico y Premium, la clase premium futura y llena `Spinning Premium`, y socios Premium con apto aprobado para sus reservas. Las cuentas de recorrido están en la tabla de entorno local anterior.
 
 ## Pruebas automáticas
 

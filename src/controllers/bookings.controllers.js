@@ -53,7 +53,9 @@ const createBooking = async (req, res) => {
                     u.plan_expiration_date,
                     p.status AS plan_status,
                     p.class_limit,
-                    p.plan_type
+                    p.plan_type,
+                    COALESCE(p.includes_premium, FALSE) AS includes_premium,
+                    p.premium_monthly_limit
              FROM users u
              LEFT JOIN plans p ON u.plan_id = p.plan_id
              WHERE u.user_id = $1
@@ -98,7 +100,7 @@ const createBooking = async (req, res) => {
         }
 
         const classResult = await client.query(
-            `SELECT class_id, capacity, class_date, start_time, end_time, status
+            `SELECT class_id, class_name, capacity, class_date, start_time, end_time, status, is_premium
              FROM classes
              WHERE class_id = $1
              FOR UPDATE`,
@@ -126,6 +128,40 @@ const createBooking = async (req, res) => {
         if (!classAvailability.rows[0].available) {
             await client.query("ROLLBACK");
             return res.status(400).json({ error: "No se puede reservar una clase pasada" });
+        }
+
+        // Regla de plan: las clases premium solo las reservan planes que las incluyen.
+        // Se valida acá (no en el frontend) y antes de gastar cupo o límite de reservas.
+        if (gymClass.is_premium && !user.includes_premium) {
+            await client.query("ROLLBACK");
+            return res.status(403).json({
+                error: `"${gymClass.class_name}" es una clase premium y tu plan ${user.plan_type} no la incluye. Cambiá a un plan que incluya clases premium para reservarla.`,
+                code: "PREMIUM_REQUIRED",
+                plan_type: user.plan_type,
+            });
+        }
+
+        if (gymClass.is_premium && user.premium_monthly_limit !== null && user.premium_monthly_limit !== undefined) {
+            const premiumBookings = await client.query(
+                `SELECT COUNT(*)::integer AS total
+                   FROM bookings b
+                   JOIN classes c ON c.class_id = b.class_id
+                  WHERE b.user_id = $1
+                    AND b.status = 'confirmed'
+                    AND c.is_premium = TRUE
+                    AND date_trunc('month', c.class_date::timestamp) = date_trunc('month', $2::date::timestamp)`,
+                [req.user.id, gymClass.class_date]
+            );
+            const used = premiumBookings.rows[0].total;
+            if (used >= Number(user.premium_monthly_limit)) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({
+                    error: `Tu plan ${user.plan_type} permite hasta ${user.premium_monthly_limit} clase${Number(user.premium_monthly_limit) === 1 ? "" : "s"} premium por mes y ya usaste ${used}.`,
+                    code: "PREMIUM_MONTHLY_LIMIT_REACHED",
+                    premium_monthly_limit: Number(user.premium_monthly_limit),
+                    premium_bookings: used,
+                });
+            }
         }
 
         const bookingExists = await client.query(

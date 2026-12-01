@@ -67,6 +67,12 @@ services:
         sync: false
       - key: DEMO_MEMBER_DNI
         sync: false
+      - key: DEMO_INSTRUCTOR_USERNAME
+        sync: false
+      - key: DEMO_INSTRUCTOR_PASSWORD
+        sync: false
+      - key: DEMO_NOTIFICATION_EMAIL
+        sync: false
 
   - type: web
     name: gymmanager-frontend

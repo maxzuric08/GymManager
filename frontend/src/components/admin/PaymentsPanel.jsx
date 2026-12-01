@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import { getAllPaymentsAdminRequest } from "../../services/api";
 import EmptyState from "../EmptyState";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 
 const STATUS_OPTIONS = [
   { value: "", label: "Todos los estados" },
@@ -79,6 +81,17 @@ export default function PaymentsPanel() {
     );
   };
 
+  const filteredPayments = payments.filter((payment) => {
+    if (!filterUser) return true;
+    const query = filterUser.toLowerCase();
+    return (
+      payment.username?.toLowerCase().includes(query) ||
+      payment.first_name?.toLowerCase().includes(query) ||
+      payment.last_name?.toLowerCase().includes(query)
+    );
+  });
+  const paymentsPagination = useTablePagination(filteredPayments, 6, `${dateFrom}:${dateTo}:${filterStatus}:${filterUser}`);
+
   return (
     <div>
       <div style={styles.headerRow}>
@@ -128,12 +141,13 @@ export default function PaymentsPanel() {
       <div style={styles.searchRow}>
         <input
           type="text"
+          aria-label="Buscar pagos por nombre de usuario"
           placeholder="Buscar por usuario..."
           value={filterUser}
           onChange={(e) => setFilterUser(e.target.value)}
           style={{ ...styles.input, width: "240px" }}
         />
-        <span style={styles.count}>{payments.length} registro(s)</span>
+        <span style={styles.count}>{filteredPayments.length} registro(s)</span>
       </div>
 
       <div style={styles.tableWrap}>
@@ -151,22 +165,12 @@ export default function PaymentsPanel() {
             </tr>
           </thead>
           <tbody>
-            {!loading && payments.length === 0 && (
+            {!loading && filteredPayments.length === 0 && (
               <tr><td colSpan="8" style={{ padding: "0.5rem" }}>
                 <EmptyState icon="🧾" title="No hay pagos en este período" description="Probá ampliar el rango de fechas. Los pagos aparecen cuando un socio completa el checkout de un plan." inTable />
               </td></tr>
             )}
-            {payments
-              .filter((p) => {
-                if (!filterUser) return true;
-                const q = filterUser.toLowerCase();
-                return (
-                  p.username?.toLowerCase().includes(q) ||
-                  p.first_name?.toLowerCase().includes(q) ||
-                  p.last_name?.toLowerCase().includes(q)
-                );
-              })
-              .map((p) => (
+            {paymentsPagination.pageItems.map((p) => (
                 <tr key={p.payment_id}>
                   <td style={styles.td}>{p.payment_id}</td>
                   <td style={styles.td}>
@@ -184,6 +188,7 @@ export default function PaymentsPanel() {
               ))}
           </tbody>
         </table>
+        <TablePagination pagination={paymentsPagination} itemLabel="pagos" />
         {loading && <p style={styles.empty}>Cargando pagos...</p>}
       </div>
     </div>

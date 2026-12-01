@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import Modal from "../Modal";
 import FormField from "../FormField";
 import EmptyState from "../EmptyState";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 import { mapErrorToField } from "../../utils/fieldErrors";
 import { getArgentinaDate, getArgentinaTimeShort, hasClassStarted } from "../../utils/argentinaTime";
 
@@ -41,6 +43,7 @@ const formatShortDate = (dateStr) => new Date(`${dateStr}T12:00:00`).toLocaleDat
 
 // Cada regla asocia un fragmento del mensaje del backend con el campo afectado.
 const ERROR_FIELD_RULES = [
+  [/premium/i, "is_premium"],
   [/instructor/i, "instructor_id"],
   [/sucursal/i, "branch_id"],
   [/capacidad/i, "capacity"],
@@ -71,6 +74,14 @@ export default function ClassesPanel() {
     message: "",
     type: "error",
   });
+
+  // La gestión diaria conserva todas las clases de hoy, incluso si ya terminaron,
+  // pero no mezcla el historial de días anteriores. Ese historial se consulta
+  // desde Asistencias.
+  const visibleClasses = classes.filter((cls) => (
+    String(cls.class_date || "").slice(0, 10) >= getArgentinaDate()
+  ));
+  const classesPagination = useTablePagination(visibleClasses);
 
   const showError = (message) => {
     setError("");
@@ -106,6 +117,7 @@ export default function ClassesPanel() {
     start_time: "",
     end_time: "",
     status: "active",
+    is_premium: "false",
   });
 
   const fetchClasses = async () => {
@@ -134,10 +146,13 @@ export default function ClassesPanel() {
     }
   };
 
+  // La carga inicial se ejecuta una sola vez; los setters y los clientes API usados
+  // por estos helpers son estables durante la vida del panel.
   useEffect(() => {
     fetchClasses();
     fetchInstructors();
     fetchBranches();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Actualiza un campo y limpia el error que tenía asociado.
@@ -179,6 +194,7 @@ export default function ClassesPanel() {
       start_time: "",
       end_time: "",
       status: "active",
+      is_premium: "false",
     });
   };
 
@@ -197,6 +213,7 @@ export default function ClassesPanel() {
       start_time: cls.start_time || "",
       end_time: cls.end_time || "",
       status: cls.status || "active",
+      is_premium: cls.is_premium ? "true" : "false",
     });
   };
 
@@ -327,6 +344,7 @@ const handleSubmit = async (e) => {
       start_time: "",
       end_time: "",
       status: "active",
+      is_premium: "false",
     });
   } catch (err) {
     if (err.conflicts?.length) {
@@ -543,6 +561,13 @@ const handleSubmit = async (e) => {
               </div>
             )}
 
+            <FormField id="class-premium" label="Tipo de clase" help="Estándar: la pueden reservar todos los planes. Premium: solo los planes que incluyen clases premium (se valida al reservar)." error={fieldErrors.is_premium}>
+              <select name="is_premium" value={formData.is_premium} onChange={handleInputChange} style={styles.input}>
+                <option value="false">Estándar</option>
+                <option value="true">Premium</option>
+              </select>
+            </FormField>
+
             <FormField id="class-status" label="Estado" help="Cancelada o inactiva ocultan la clase para nuevas reservas." error={fieldErrors.status}>
               <select
                 name="status"
@@ -610,22 +635,25 @@ const handleSubmit = async (e) => {
         </thead>
 
         <tbody>
-          {classes.length === 0 ? (
+          {visibleClasses.length === 0 ? (
             <tr>
               <td colSpan="8" style={{ padding: "0.5rem" }}>
                 <EmptyState
                   icon="🗓️"
-                  title="Todavía no hay clases programadas"
-                  description="Creá la primera clase con el formulario de arriba. Si se repite cada semana, usá la opción de clase recurrente."
+                  title="No hay clases para hoy ni próximas"
+                  description="Las clases de días anteriores se consultan desde Asistencias. Podés crear una nueva clase con el formulario de arriba."
                   inTable
                 />
               </td>
             </tr>
           ) : (
-            classes.map((cls) => (
+            classesPagination.pageItems.map((cls) => (
               <tr key={cls.class_id}>
                 <td style={styles.td}>{cls.class_id}</td>
-                <td style={styles.td}>{cls.class_name}</td>
+                <td style={styles.td}>
+                  {cls.class_name}
+                  {cls.is_premium && <span style={styles.premiumBadge}>Premium</span>}
+                </td>
                 <td style={styles.td}>{getInstructorName(cls.instructor_id)}</td>
                 <td style={styles.td}>{formatDate(cls.class_date)}</td>
                 <td style={styles.td}>
@@ -656,6 +684,7 @@ const handleSubmit = async (e) => {
           )}
         </tbody>
       </table>
+      <TablePagination pagination={classesPagination} itemLabel="clases" />
       {classToDelete && (
                     <div style={styles.modalOverlay}>
                       <div style={styles.modal}>
@@ -737,6 +766,7 @@ const handleSubmit = async (e) => {
 }
 
 const styles = {
+  premiumBadge: { marginLeft: "8px", padding: "2px 8px", borderRadius: "999px", background: "#fef3c7", color: "#92400e", fontSize: "0.72rem", fontWeight: 700 },
   headerRow: {
     display: "flex",
     justifyContent: "space-between",

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
 import { getMembershipExpirationNotificationRunsRequest } from "../../services/api";
 import EmptyState from "../EmptyState";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 
 const STATUS = {
   completed: { label: "Completado", color: "#166534", background: "#dcfce7" },
@@ -75,6 +77,7 @@ export default function NotificationHistoryPanel() {
   }, [loadRuns]);
 
   const latestRun = runs[0];
+  const runsPagination = useTablePagination(runs);
 
   return (
     <div>
@@ -148,7 +151,7 @@ export default function NotificationHistoryPanel() {
               </tr>
             </thead>
             <tbody>
-              {runs.map((run) => (
+              {runsPagination.pageItems.map((run) => (
                 <tr key={run.notification_run_id}>
                   <td style={styles.td}>{formatDateTime(run.started_at)}</td>
                   <td style={styles.td}>{triggerLabel(run.trigger)}</td>
@@ -166,6 +169,7 @@ export default function NotificationHistoryPanel() {
               )}
             </tbody>
           </table>
+          <TablePagination pagination={runsPagination} itemLabel="ejecuciones" />
           {loading && <p style={styles.empty}>Cargando historial de notificaciones...</p>}
         </div>
       </section>

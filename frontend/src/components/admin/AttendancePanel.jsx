@@ -6,6 +6,8 @@ import {
   saveClassAttendanceRequest,
 } from "../../services/api";
 import EmptyState from "../EmptyState";
+import TablePagination from "../TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 
 const STATUS_OPTIONS = [
   { value: "present", label: "Presente" },
@@ -114,6 +116,7 @@ export default function AttendancePanel() {
   };
 
   const summary = overview.summary || {};
+  const classesPagination = useTablePagination(overview.classes, 6, `${dateFrom}:${dateTo}`);
 
   return (
     <div>
@@ -177,7 +180,7 @@ export default function AttendancePanel() {
                 <EmptyState icon="✅" title="No hay clases en este período" description="Cambiá el rango de fechas para ver la asistencia de otras clases." inTable />
               </td></tr>
             )}
-            {overview.classes.map((gymClass) => (
+            {classesPagination.pageItems.map((gymClass) => (
               <tr key={gymClass.class_id}>
                 <td style={styles.td}><strong>{gymClass.class_name}</strong></td>
                 <td style={styles.td}>{formatClassDate(gymClass.class_date)}</td>
@@ -201,6 +204,7 @@ export default function AttendancePanel() {
             ))}
           </tbody>
         </table>
+        <TablePagination pagination={classesPagination} itemLabel="clases" />
         {loading && <p style={styles.empty}>Cargando asistencias...</p>}
       </div>
 
@@ -228,6 +232,7 @@ export default function AttendancePanel() {
                       <span style={styles.studentMeta}>DNI {student.dni} · {student.username}</span>
                     </div>
                     <select
+                      aria-label={`Asistencia de ${student.first_name} ${student.last_name}`}
                       value={student.attendance_status}
                       onChange={(e) => updateStudent(student.booking_id, "attendance_status", e.target.value)}
                       style={styles.statusSelect}
@@ -238,6 +243,7 @@ export default function AttendancePanel() {
                       ))}
                     </select>
                     <input
+                      aria-label={`Nota sobre ${student.first_name} ${student.last_name}`}
                       value={student.notes}
                       onChange={(e) => updateStudent(student.booking_id, "notes", e.target.value)}
                       placeholder="Nota opcional"
