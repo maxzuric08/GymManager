@@ -38,6 +38,11 @@ const WEEKDAYS = [
 ];
 
 const NEW_CLASS_OPTION = "__new_class__";
+const DEMO_INSTANCE_SUFFIX = /\s+-\s+(?:historial|(?:lunes|martes|mi(?:é|e)rcoles|jueves|viernes|s(?:á|a)bado|domingo)(?:\s+siguiente(?:\s+\d+)?)?)$/i;
+
+// Las instancias demo tienen sufijos para distinguir fechas e historial. Para
+// programar una clase se presentan como un único tipo reutilizable.
+const getClassTypeName = (className) => className?.trim().replace(DEMO_INSTANCE_SUFFIX, "") || "";
 
 const formatShortDate = (dateStr) => new Date(`${dateStr}T12:00:00`).toLocaleDateString("es-AR", {
   weekday: "short", day: "numeric", month: "short", year: "numeric",
@@ -385,7 +390,7 @@ const handleSubmit = async (e) => {
   });
   const classNames = [...new Set(
     classes
-      .map((gymClass) => gymClass.class_name?.trim())
+      .map((gymClass) => getClassTypeName(gymClass.class_name))
       .filter(Boolean)
   )].sort((a, b) => a.localeCompare(b, "es"));
   const getInstructorName = (instructorId) => {
@@ -443,7 +448,7 @@ const handleSubmit = async (e) => {
             <FormField id="class-name" label="Clase" required help="Elegí una clase ya cargada o agregá una nueva." error={fieldErrors.class_name}>
               <select
                 id="class-name"
-                value={classNameMode === "new" ? NEW_CLASS_OPTION : formData.class_name}
+                value={classNameMode === "new" ? NEW_CLASS_OPTION : getClassTypeName(formData.class_name)}
                 onChange={handleClassNameChange}
                 required
                 style={styles.input}
