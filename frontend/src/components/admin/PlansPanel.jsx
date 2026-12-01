@@ -246,58 +246,7 @@ export default function PlansPanel() {
         </form>
       )}
 
-      <PlanComparison plans={plans} />
-
-      <table style={{ ...styles.table, marginTop: "1.5rem" }}>
-        <thead>
-          <tr>
-            <th style={styles.th}>ID</th>
-            <th style={styles.th}>Tipo</th>
-            <th style={styles.th}>Costo</th>
-            <th style={styles.th}>Duración</th>
-            <th style={styles.th}>Límite</th>
-            <th style={styles.th}>Clases premium</th>
-            <th style={styles.th}>Tope premium/mes</th>
-            <th style={styles.th}>Estado</th>
-            <th style={styles.th}>Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {plans.map((plan) => (
-            <tr key={plan.plan_id}>
-              <td style={styles.td}>{plan.plan_id}</td>
-              <td style={styles.td}>{plan.plan_type}</td>
-              <td style={styles.td}>${plan.cost}</td>
-              <td style={styles.td}>
-                {plan.duration_value} {
-                  plan.duration_unit === 'days' ? 'Día(s)' :
-                  plan.duration_unit === 'weeks' ? 'Semana(s)' :
-                  plan.duration_unit === 'minutes' ? 'Minuto(s)' :
-                  'Mes(es)'
-                }
-              </td>
-              <td style={styles.td}>{plan.class_limit === null || plan.class_limit === undefined ? "Sin límite" : `${plan.class_limit} reserva${Number(plan.class_limit) === 1 ? "" : "s"}`}</td>
-              <td style={styles.td}>{plan.includes_premium ? "✓ Incluidas" : "— Solo estándar"}</td>
-              <td style={styles.td}>{plan.includes_premium ? (plan.premium_monthly_limit ?? "Sin límite") : "—"}</td>
-              <td style={styles.td}>{plan.status}</td>
-              <td style={styles.td}>
-                <button onClick={() => handleEdit(plan)} style={styles.editBtn}>
-                  Editar
-                </button>
-                {plan.status === 'active' ? (
-                  <button onClick={() => handleDeactivatePlan(plan.plan_id)} style={styles.deactivateBtn}>
-                    Desactivar
-                  </button>
-                ) : (
-                  <button onClick={() => handleReactivatePlan(plan.plan_id)} style={styles.reactivateBtn}>
-                    Reactivar
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <PlanComparison plans={plans} onSelect={handleEdit} />
       <Modal
         isOpen={modal.isOpen}
         title={modal.title}
