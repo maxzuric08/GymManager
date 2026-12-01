@@ -56,6 +56,20 @@ async function ensurePlan(client, plan) {
 }
 
 async function upsertUser(client, user) {
+  const existing = await client.query(
+    "SELECT user_id FROM users WHERE username = $1 OR dni = $2 ORDER BY user_id LIMIT 1",
+    [user.username, user.dni],
+  );
+  if (existing.rows[0]) {
+    const updated = await client.query(
+      `UPDATE users SET branch_id=$1, plan_id=$2, username=$3, password=$4, dni=$5,
+       first_name=$6, last_name=$7, email=$8, phone=$9, user_status='active',
+       plan_expiration_date=$10 WHERE user_id=$11 RETURNING user_id`,
+      [user.branchId, user.planId, user.username, user.password, user.dni, user.firstName,
+        user.lastName, user.email, user.phone, user.expiration, existing.rows[0].user_id],
+    );
+    return updated.rows[0].user_id;
+  }
   const result = await client.query(
     `INSERT INTO users (branch_id, plan_id, username, password, dni, first_name, last_name, email, phone, birth_date, user_status, plan_expiration_date)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'1992-03-15','active',$10)
@@ -90,6 +104,21 @@ async function ensureCertificate(client, userId, adminId) {
 }
 
 async function upsertInstructor(client, instructor) {
+  const existing = await client.query(
+    "SELECT instructor_id FROM instructors WHERE username = $1 OR dni = $2 ORDER BY instructor_id LIMIT 1",
+    [instructor.username, instructor.dni],
+  );
+  if (existing.rows[0]) {
+    const updated = await client.query(
+      `UPDATE instructors SET username=$1, password=$2, specialty=$3, email=$4, first_name=$5,
+       last_name=$6, dni=$7, branch_id=$8, available_from=$9::time, available_to=$10::time,
+       status=$11 WHERE instructor_id=$12 RETURNING instructor_id`,
+      [instructor.username, instructor.password, instructor.specialty, instructor.email, instructor.firstName,
+        instructor.lastName, instructor.dni, instructor.branchId, instructor.from, instructor.to,
+        instructor.status, existing.rows[0].instructor_id],
+    );
+    return updated.rows[0].instructor_id;
+  }
   const result = await client.query(
     `INSERT INTO instructors (username, password, specialty, email, first_name, last_name, dni, branch_id, available_from, available_to, status)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::time,$10::time,$11)
@@ -112,9 +141,9 @@ async function upsertClass(client, gymClass) {
     argentinaDate(gymClass.daysAhead), gymClass.status, gymClass.isPremium];
   if (existing.rows[0]) {
     await client.query(
-      `UPDATE classes SET branch_id = $2, capacity = $4, start_time = $5::time, end_time = $6::time,
-       class_date = $7::date, status = $8, is_premium = $9 WHERE class_id = $1`,
-      [existing.rows[0].class_id, ...values.slice(1)],
+      `UPDATE classes SET branch_id = $2, capacity = $3, start_time = $4::time, end_time = $5::time,
+       class_date = $6::date, status = $7, is_premium = $8 WHERE class_id = $1`,
+      [existing.rows[0].class_id, values[1], ...values.slice(3)],
     );
     return existing.rows[0].class_id;
   }
