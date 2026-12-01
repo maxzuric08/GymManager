@@ -404,7 +404,9 @@ const handleSubmit = async (e) => {
 
   const formatDate = (dateString) => {
     if (!dateString) return "";
-    const date = new Date(dateString);
+    // PostgreSQL entrega DATE como medianoche UTC. Se crea al mediodía local
+    // para que al renderizarla en América no retroceda al día anterior.
+    const date = new Date(`${String(dateString).slice(0, 10)}T12:00:00`);
     return date.toLocaleDateString("es-AR");
   };
 
