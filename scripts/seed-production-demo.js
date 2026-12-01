@@ -28,11 +28,11 @@ function argentinaDate(daysAhead) {
 const argentinaTimestamp = (daysAhead) => `${argentinaDate(daysAhead)}T12:00:00-03:00`;
 
 async function ensureBranch(client) {
-  const current = await client.query("SELECT branch_id FROM branches WHERE location = 'Centro Activo' ORDER BY branch_id LIMIT 1");
+  const current = await client.query("SELECT branch_id FROM branches WHERE location = 'Sede Central' ORDER BY branch_id LIMIT 1");
   if (current.rows[0]) return current.rows[0].branch_id;
-  const legacy = await client.query("UPDATE branches SET location = 'Centro Activo', size = 'Sede principal' WHERE location IN ('Pilar', 'Sede Demo') RETURNING branch_id");
+  const legacy = await client.query("UPDATE branches SET location = 'Sede Central', size = 'Sede principal' WHERE location IN ('Pilar', 'Sede Demo', 'Centro Activo') RETURNING branch_id");
   if (legacy.rows[0]) return legacy.rows[0].branch_id;
-  const created = await client.query("INSERT INTO branches (location, size) VALUES ('Centro Activo', 'Sede principal') RETURNING branch_id");
+  const created = await client.query("INSERT INTO branches (location, size) VALUES ('Sede Central', 'Sede principal') RETURNING branch_id");
   return created.rows[0].branch_id;
 }
 

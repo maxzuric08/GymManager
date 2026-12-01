@@ -8,12 +8,12 @@ DECLARE
     v_instructor_id INTEGER; v_user_id INTEGER; v_class_id INTEGER; v_booking_id INTEGER;
     v_reminder_run_id INTEGER; v_delivery_user_id INTEGER; definition RECORD;
 BEGIN
-    -- Compatibilidad con el nombre de la sede de versiones anteriores del seed.
-    UPDATE branches SET location = 'Centro Activo', size = 'Sede principal'
-     WHERE location IN ('Pilar', 'Sede Demo') AND NOT EXISTS (SELECT 1 FROM branches WHERE location = 'Centro Activo');
+    -- Compatibilidad con los nombres de sede de versiones anteriores del seed.
+    UPDATE branches SET location = 'Sede Central', size = 'Sede principal'
+     WHERE location IN ('Pilar', 'Sede Demo', 'Centro Activo') AND NOT EXISTS (SELECT 1 FROM branches WHERE location = 'Sede Central');
     INSERT INTO branches (location, size)
-    SELECT 'Centro Activo', 'Sede principal' WHERE NOT EXISTS (SELECT 1 FROM branches WHERE location = 'Centro Activo');
-    SELECT branch_id INTO v_branch_id FROM branches WHERE location = 'Centro Activo' ORDER BY branch_id LIMIT 1;
+    SELECT 'Sede Central', 'Sede principal' WHERE NOT EXISTS (SELECT 1 FROM branches WHERE location = 'Sede Central');
+    SELECT branch_id INTO v_branch_id FROM branches WHERE location = 'Sede Central' ORDER BY branch_id LIMIT 1;
 
     INSERT INTO administrators (username, password, hierarchy, first_name, last_name, email, phone)
     VALUES ('mariana.gomez', demo_password_hash, 'superadmin', 'Mariana', 'Gómez', 'mariana.gomez@gymmanager.test', '111111111')
