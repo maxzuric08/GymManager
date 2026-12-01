@@ -36,6 +36,13 @@ test("un valor que no es booleano se rechaza indicando el campo", () => {
   }
 });
 
+test("un límite premium mensual solo admite enteros positivos en planes premium", () => {
+  assert.equal(validatePlanInput(planBody({ includes_premium: true, premium_monthly_limit: "5" })).values.premium_monthly_limit, 5);
+  assert.equal(validatePlanInput(planBody({ includes_premium: true, premium_monthly_limit: "" })).values.premium_monthly_limit, null);
+  assert.equal(validatePlanInput(planBody({ includes_premium: true, premium_monthly_limit: "0" })).field, "premium_monthly_limit");
+  assert.equal(validatePlanInput(planBody({ includes_premium: false, premium_monthly_limit: "5" })).field, "premium_monthly_limit");
+});
+
 async function withDb(handler, run) {
   const originalQuery = pool.query;
   const calls = [];
@@ -70,7 +77,7 @@ test("crear un plan guarda includes_premium y al editar sin el campo se conserva
 
 // ---------------------------------------------------------------- reserva
 
-function bookingClient({ includesPremium, isPremium }) {
+function bookingClient({ includesPremium, isPremium, premiumMonthlyLimit = null, premiumBookings = 0 }) {
   const queries = [];
   return {
     queries,
@@ -79,7 +86,7 @@ function bookingClient({ includesPremium, isPremium }) {
       if (/FROM users u/.test(sql)) {
         return { rows: [{
           user_status: "active", plan_id: 1, plan_expiration_date: "2099-01-01", plan_status: "active",
-          class_limit: null, plan_type: includesPremium ? "Premium" : "Básico", includes_premium: includesPremium,
+          class_limit: null, plan_type: includesPremium ? "Premium" : "Básico", includes_premium: includesPremium, premium_monthly_limit: premiumMonthlyLimit,
         }] };
       }
       if (/FROM medical_certificates/.test(sql)) return { rows: [{ status: "approved" }] };
@@ -90,6 +97,7 @@ function bookingClient({ includesPremium, isPremium }) {
         }] };
       }
       if (/AS available/.test(sql)) return { rows: [{ available: true }] };
+      if (/c\.is_premium = TRUE/.test(sql)) return { rows: [{ total: premiumBookings }] };
       if (/COUNT\(\*\)::integer AS booked/.test(sql)) return { rows: [{ booked: 0 }] };
       if (/INSERT INTO bookings/.test(sql)) return { rows: [{ booking_id: 1 }] };
       return { rows: [] };
@@ -123,6 +131,19 @@ test("un socio con plan Básico no puede reservar una clase premium y recibe un 
 test("un socio con plan Premium reserva la misma clase premium", async () => {
   const { res } = await book({ includesPremium: true, isPremium: true });
   assert.equal(res.statusCode, 201);
+});
+
+test("un plan Plus bloquea la sexta clase premium del mismo mes", async () => {
+  const { res, client } = await book({ includesPremium: true, isPremium: true, premiumMonthlyLimit: 5, premiumBookings: 5 });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.code, "PREMIUM_MONTHLY_LIMIT_REACHED");
+  assert.equal(res.body.premium_monthly_limit, 5);
+  assert.equal(res.body.premium_bookings, 5);
+  assert.ok(!client.queries.some((sql) => /INSERT INTO bookings/.test(sql)));
+});
+
+test("un plan Plus permite una premium mientras no alcance su tope mensual", async () => {
+  assert.equal((await book({ includesPremium: true, isPremium: true, premiumMonthlyLimit: 5, premiumBookings: 4 })).res.statusCode, 201);
 });
 
 test("las clases estándar siguen disponibles para ambos planes", async () => {

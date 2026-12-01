@@ -10,8 +10,20 @@ CREATE TABLE IF NOT EXISTS plans (
     duration_value INTEGER DEFAULT 1,
     duration_unit VARCHAR(20) DEFAULT 'months',
     is_trial BOOLEAN NOT NULL DEFAULT FALSE,
-    includes_premium BOOLEAN NOT NULL DEFAULT FALSE
+    includes_premium BOOLEAN NOT NULL DEFAULT FALSE,
+    premium_monthly_limit INTEGER CHECK (premium_monthly_limit IS NULL OR premium_monthly_limit >= 1)
 );
+
+ALTER TABLE plans
+ADD COLUMN IF NOT EXISTS premium_monthly_limit INTEGER;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'plans_premium_monthly_limit_check') THEN
+        ALTER TABLE plans ADD CONSTRAINT plans_premium_monthly_limit_check
+        CHECK (premium_monthly_limit IS NULL OR premium_monthly_limit >= 1);
+    END IF;
+END $$;
 
 -- Sedes
 CREATE TABLE IF NOT EXISTS branches (

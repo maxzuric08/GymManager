@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../Modal";
-import PlanComparison from "../PlanComparison";
 import EmptyState from "../EmptyState";
 import { createCheckoutRequest, getMyPaymentsRequest } from "../../services/api";
 
@@ -25,6 +24,12 @@ const describeLimit = (classLimit) => {
   if (classLimit === null || classLimit === undefined) return "Sin límite de reservas";
   const n = Number(classLimit);
   return `Hasta ${n} reserva${n === 1 ? "" : "s"} futura${n === 1 ? "" : "s"} activa${n === 1 ? "" : "s"} a la vez`;
+};
+
+const describePremiumLimit = (plan) => {
+  if (!plan?.includes_premium) return "Solo clases estándar";
+  if (plan.premium_monthly_limit === null || plan.premium_monthly_limit === undefined) return "Clases premium sin límite mensual";
+  return `Hasta ${plan.premium_monthly_limit} clase${Number(plan.premium_monthly_limit) === 1 ? "" : "s"} premium por mes`;
 };
 
 const daysUntilExpiry = (expirationDate) => {
@@ -127,6 +132,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
           <h2 style={styles.heading}>{membership?.plan_type || "Sin membresía activa"}</h2>
           {hasActivePlan && <p style={styles.muted}>Vigencia: {formatDate(membership?.plan_expiration_date)}</p>}
           {hasActivePlan && <p style={styles.muted}>{describeLimit(membership.class_limit)}</p>}
+          {hasActivePlan && membership?.includes_premium && <p style={styles.muted}>{describePremiumLimit(membership)}</p>}
           {hasActivePlan && days !== null && days <= 5 && days >= 0 && (
             <p style={styles.expiryWarning}>⚠ Vence en {days === 0 ? "hoy" : `${days} día${days === 1 ? "" : "s"}`} — podés renovar ahora</p>
           )}
@@ -166,7 +172,7 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
               <p style={styles.muted}>{plan.duration || `${plan.duration_value} ${plan.duration_unit}`}</p>
               <p style={styles.limit}>{describeLimit(plan.class_limit)}</p>
               <p style={plan.includes_premium ? styles.premiumIncluded : styles.premiumExcluded}>
-                {plan.includes_premium ? "✓ Incluye clases premium" : "Solo clases estándar"}
+                {plan.includes_premium ? `✓ ${describePremiumLimit(plan)}` : "Solo clases estándar"}
               </p>
               <p>{plan.benefits}</p>
               <button
@@ -181,8 +187,6 @@ export default function MembershipPanel({ plans, currentUser, onMembershipUpdate
           );
         })}
       </div>
-
-      <PlanComparison plans={plans} currentPlanId={hasActivePlan ? membership.plan_id : null} />
 
       {data?.payments?.length > 0 && (
         <section style={styles.payments}>

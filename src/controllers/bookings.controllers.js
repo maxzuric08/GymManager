@@ -54,7 +54,8 @@ const createBooking = async (req, res) => {
                     p.status AS plan_status,
                     p.class_limit,
                     p.plan_type,
-                    COALESCE(p.includes_premium, FALSE) AS includes_premium
+                    COALESCE(p.includes_premium, FALSE) AS includes_premium,
+                    p.premium_monthly_limit
              FROM users u
              LEFT JOIN plans p ON u.plan_id = p.plan_id
              WHERE u.user_id = $1
@@ -138,6 +139,29 @@ const createBooking = async (req, res) => {
                 code: "PREMIUM_REQUIRED",
                 plan_type: user.plan_type,
             });
+        }
+
+        if (gymClass.is_premium && user.premium_monthly_limit !== null && user.premium_monthly_limit !== undefined) {
+            const premiumBookings = await client.query(
+                `SELECT COUNT(*)::integer AS total
+                   FROM bookings b
+                   JOIN classes c ON c.class_id = b.class_id
+                  WHERE b.user_id = $1
+                    AND b.status = 'confirmed'
+                    AND c.is_premium = TRUE
+                    AND date_trunc('month', c.class_date::timestamp) = date_trunc('month', $2::date::timestamp)`,
+                [req.user.id, gymClass.class_date]
+            );
+            const used = premiumBookings.rows[0].total;
+            if (used >= Number(user.premium_monthly_limit)) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({
+                    error: `Tu plan ${user.plan_type} permite hasta ${user.premium_monthly_limit} clase${Number(user.premium_monthly_limit) === 1 ? "" : "s"} premium por mes y ya usaste ${used}.`,
+                    code: "PREMIUM_MONTHLY_LIMIT_REACHED",
+                    premium_monthly_limit: Number(user.premium_monthly_limit),
+                    premium_bookings: used,
+                });
+            }
         }
 
         const bookingExists = await client.query(
