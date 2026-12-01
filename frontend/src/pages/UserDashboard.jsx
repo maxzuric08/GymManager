@@ -459,9 +459,6 @@ export default function UserDashboard() {
                 <div style={styles.scheduleHeader}>
                   <div>
                     <h2 style={{ margin: 0 }}>Cartelera de Clases Disponibles</h2>
-                    <p style={styles.scheduleRange} aria-live="polite">
-                      {scheduleWeekOffset === 0 ? "Próximos 7 días" : "Semana seleccionada"}: {formatDate(scheduleStart)} a {formatDate(scheduleEnd)}
-                    </p>
                   </div>
                   <div style={styles.scheduleControls}>
                     <button
@@ -808,7 +805,6 @@ const styles = {
   },
   scheduleSection: { marginTop: "2rem", scrollMarginTop: "1rem" },
   scheduleHeader: { display: "flex", justifyContent: "space-between", alignItems: "end", gap: "1rem", flexWrap: "wrap", marginBottom: "1rem" },
-  scheduleRange: { margin: "0.35rem 0 0", color: "#64748b", textTransform: "capitalize" },
   scheduleControls: { display: "flex", gap: "0.6rem", flexWrap: "wrap" },
   scheduleButton: { padding: "0.6rem 0.85rem", border: "1px solid #bfdbfe", borderRadius: "8px", background: "white", color: "#1d4ed8", cursor: "pointer", fontWeight: 700 },
   scheduleButtonDisabled: { color: "#94a3b8", borderColor: "#e2e8f0", cursor: "not-allowed" },
