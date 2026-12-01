@@ -5,6 +5,9 @@ import {
   getPlansRequest,
   getClassesRequest,
 } from "../../services/api";
+import { getArgentinaDate } from "../../utils/argentinaTime";
+
+const HIDDEN_PLAN_NAMES = new Set(["demo mensual", "mensual", "día de prueba"]);
 
 const QUICK_ACTIONS = [
   { key: "classes", label: "Programar una clase", hint: "Una vez o recurrente" },
@@ -34,8 +37,17 @@ export default function AdminOverviewPanel({ user, onNavigate }) {
         setStats({
           users: users.length,
           instructors: instructors.length,
-          plans: plans.length,
-          classes: classes.length,
+          // El trial se asigna solamente al crear un usuario; no es una
+          // membresía comercial disponible. Las clases históricas se ven en
+          // Asistencias, no en el resumen de programación.
+          plans: plans.filter((plan) => (
+            plan.status === "active"
+            && !plan.is_trial
+            && !HIDDEN_PLAN_NAMES.has(String(plan.plan_type || "").trim().toLowerCase())
+          )).length,
+          classes: classes.filter((gymClass) => (
+            String(gymClass.class_date || "").slice(0, 10) >= getArgentinaDate()
+          )).length,
         });
       } catch (error) {
         console.log("Error cargando métricas:", error);
