@@ -37,6 +37,8 @@ const WEEKDAYS = [
   { value: 0, label: "Domingo" },
 ];
 
+const NEW_CLASS_OPTION = "__new_class__";
+
 const formatShortDate = (dateStr) => new Date(`${dateStr}T12:00:00`).toLocaleDateString("es-AR", {
   weekday: "short", day: "numeric", month: "short", year: "numeric",
 });
@@ -56,6 +58,7 @@ export default function ClassesPanel() {
   const [classes, setClasses] = useState([]);
   const [instructors, setInstructors] = useState([]);
   const [branches, setBranches] = useState([]);
+  const [classNameMode, setClassNameMode] = useState("existing");
   const [fieldErrors, setFieldErrors] = useState({});
   const [recurring, setRecurring] = useState(false);
   const [weekdays, setWeekdays] = useState([]);
@@ -183,6 +186,7 @@ export default function ClassesPanel() {
     setEditingClass(null);
     setFieldErrors({});
     resetRecurrence();
+    setClassNameMode("existing");
     setShowForm(true);
 
     setFormData({
@@ -202,6 +206,7 @@ export default function ClassesPanel() {
     setEditingClass(cls.class_id);
     setFieldErrors({});
     resetRecurrence();
+    setClassNameMode("existing");
     setShowForm(true);
 
     setFormData({
@@ -215,6 +220,12 @@ export default function ClassesPanel() {
       status: cls.status || "active",
       is_premium: cls.is_premium ? "true" : "false",
     });
+  };
+
+  const handleClassNameChange = (e) => {
+    const value = e.target.value;
+    setClassNameMode(value === NEW_CLASS_OPTION ? "new" : "existing");
+    setField("class_name", value === NEW_CLASS_OPTION ? "" : value);
   };
 
   const confirmDeleteClass = async () => {
@@ -346,6 +357,7 @@ const handleSubmit = async (e) => {
       status: "active",
       is_premium: "false",
     });
+    setClassNameMode("existing");
   } catch (err) {
     if (err.conflicts?.length) {
       setRecurrenceResult({ message: err.message, created: [], conflicts: err.conflicts });
@@ -366,6 +378,11 @@ const handleSubmit = async (e) => {
     const sameBranch = formData.branch_id && Number(instructor.branch_id) === Number(formData.branch_id);
     return instructor.status === "active" && hasAvailability && sameBranch;
   });
+  const classNames = [...new Set(
+    classes
+      .map((gymClass) => gymClass.class_name?.trim())
+      .filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b, "es"));
   const getInstructorName = (instructorId) => {
     const instructor = instructors.find(
       (inst) => inst.instructor_id === instructorId
@@ -418,15 +435,34 @@ const handleSubmit = async (e) => {
           <p style={styles.legend}>Los campos con <span aria-hidden="true" style={{ color: "#b91c1c" }}>*</span> son obligatorios.</p>
 
           <div style={styles.grid}>
-            <FormField id="class-name" label="Nombre de la clase" required help="Por ejemplo: Spinning, Yoga." error={fieldErrors.class_name}>
-              <input
-                name="class_name"
-                value={formData.class_name}
-                onChange={handleInputChange}
+            <FormField id="class-name" label="Clase" required help="Elegí una clase ya cargada o agregá una nueva." error={fieldErrors.class_name}>
+              <select
+                id="class-name"
+                value={classNameMode === "new" ? NEW_CLASS_OPTION : formData.class_name}
+                onChange={handleClassNameChange}
                 required
                 style={styles.input}
-              />
+              >
+                <option value="">Seleccionar clase</option>
+                {classNames.map((className) => (
+                  <option key={className} value={className}>{className}</option>
+                ))}
+                <option value={NEW_CLASS_OPTION}>+ Agregar nueva clase</option>
+              </select>
             </FormField>
+
+            {classNameMode === "new" && (
+              <FormField id="new-class-name" label="Nombre de la nueva clase" required help="Por ejemplo: Pilates, Boxeo." error={fieldErrors.class_name}>
+                <input
+                  name="class_name"
+                  value={formData.class_name}
+                  onChange={handleInputChange}
+                  required
+                  autoFocus
+                  style={styles.input}
+                />
+              </FormField>
+            )}
 
             <FormField id="class-capacity" label="Capacidad" required help="Cantidad máxima de alumnos. Debe ser mayor a 0." error={fieldErrors.capacity}>
               <input
