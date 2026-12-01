@@ -65,7 +65,15 @@ export default function AdminDashboard() {
           </div>
 
           <div style={{ ...styles.topActions, ...(isMobile ? { display: "none" } : {}) }}>
-            <button style={styles.iconBtn}>🔔</button>
+            <button
+              type="button"
+              onClick={() => setActiveSection("notifications")}
+              style={styles.iconBtn}
+              aria-label="Ver notificaciones"
+              title="Ver notificaciones"
+            >
+              🔔
+            </button>
             <button style={styles.iconBtn}>⚙️</button>
             <div style={styles.avatar}>
               {(user?.username || "A").charAt(0).toUpperCase()}
