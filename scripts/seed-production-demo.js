@@ -38,19 +38,19 @@ async function ensureBranch(client) {
 
 async function ensurePlan(client, plan) {
   const existing = await client.query("SELECT plan_id FROM plans WHERE plan_type = $1 ORDER BY plan_id LIMIT 1", [plan.type]);
-  const fields = [plan.cost, plan.duration, plan.benefits, plan.limit, plan.includesPremium, plan.type];
+  const fields = [plan.cost, plan.duration, plan.benefits, plan.limit, plan.includesPremium, plan.premiumMonthlyLimit ?? null, Boolean(plan.isTrial), plan.type];
   if (existing.rows[0]) {
     await client.query(
       `UPDATE plans SET cost = $1, duration = $2, benefits = $3, class_limit = $4, status = 'active',
-         duration_value = 1, duration_unit = 'months', includes_premium = $5 WHERE plan_type = $6`,
+         duration_value = 1, duration_unit = 'months', includes_premium = $5, premium_monthly_limit = $6, is_trial = $7 WHERE plan_type = $8`,
       fields,
     );
     return existing.rows[0].plan_id;
   }
   const created = await client.query(
-    `INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium)
-     VALUES ($1, $2, $3, $4, $5, 'active', 1, 'months', $6) RETURNING plan_id`,
-    [plan.type, plan.cost, plan.duration, plan.benefits, plan.limit, plan.includesPremium],
+    `INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium, premium_monthly_limit, is_trial)
+     VALUES ($1, $2, $3, $4, $5, 'active', 1, 'months', $6, $7, $8) RETURNING plan_id`,
+    [plan.type, plan.cost, plan.duration, plan.benefits, plan.limit, plan.includesPremium, plan.premiumMonthlyLimit ?? null, Boolean(plan.isTrial)],
   );
   return created.rows[0].plan_id;
 }
@@ -246,9 +246,13 @@ async function seedDemo() {
     const adminId = admin.rows[0].admin_id;
     const branchId = await ensureBranch(client);
     const basicPlanId = await ensurePlan(client, { type: "Básico", cost: 18000, duration: "1 mes", benefits: "Clases estándar y hasta 4 reservas futuras activas", limit: 4, includesPremium: false });
+    const plusPlanId = await ensurePlan(client, { type: "Plus", cost: 26000, duration: "1 mes", benefits: "Clases estándar sin límite y hasta 5 clases premium por mes", limit: null, includesPremium: true, premiumMonthlyLimit: 5 });
     const premiumPlanId = await ensurePlan(client, { type: "Premium", cost: 32000, duration: "1 mes", benefits: "Clases estándar y premium, con reservas futuras sin límite", limit: null, includesPremium: true });
-    await client.query("INSERT INTO plan_branch (plan_id, branch_id) VALUES ($1,$3),($2,$3) ON CONFLICT DO NOTHING", [basicPlanId, premiumPlanId, branchId]);
-    await client.query("DELETE FROM plans p WHERE p.plan_type = 'Demo mensual' AND NOT EXISTS (SELECT 1 FROM users u WHERE u.plan_id = p.plan_id)");
+    const trialPlanId = await ensurePlan(client, { type: "Día de prueba", cost: 0, duration: "1 día", benefits: "Acceso de prueba para validar el circuito de alta y correos", limit: 1, includesPremium: false, isTrial: true });
+    await client.query("INSERT INTO plan_branch (plan_id, branch_id) VALUES ($1,$5),($2,$5),($3,$5),($4,$5) ON CONFLICT DO NOTHING", [basicPlanId, plusPlanId, premiumPlanId, trialPlanId, branchId]);
+    await client.query("UPDATE users SET plan_id = $1 WHERE plan_id IN (SELECT plan_id FROM plans WHERE plan_type = 'Demo mensual')", [basicPlanId]);
+    await client.query("UPDATE payments SET plan_id = $1 WHERE plan_id IN (SELECT plan_id FROM plans WHERE plan_type = 'Demo mensual')", [basicPlanId]);
+    await client.query("DELETE FROM plans WHERE plan_type = 'Demo mensual'");
 
     const instructors = {};
     const instructorFixtures = [
@@ -262,7 +266,7 @@ async function seedDemo() {
     const users = {};
     const userFixtures = [
       { key: "checkout", username: process.env.DEMO_USER_USERNAME, password: checkoutPassword, dni: process.env.DEMO_USER_DNI, email: process.env.DEMO_USER_EMAIL, firstName: "Socio", lastName: "Sin Plan", planId: null, expiration: null },
-      { key: "active", username: process.env.DEMO_MEMBER_USERNAME, password: memberPassword, dni: process.env.DEMO_MEMBER_DNI, email: process.env.DEMO_MEMBER_EMAIL, firstName: "Socio", lastName: "Activo", planId: premiumPlanId, expiration: argentinaTimestamp(30) },
+      { key: "active", username: process.env.DEMO_MEMBER_USERNAME, password: memberPassword, dni: process.env.DEMO_MEMBER_DNI, email: process.env.DEMO_MEMBER_EMAIL, firstName: "Socio", lastName: "Activo", planId: plusPlanId, expiration: argentinaTimestamp(30) },
       { key: "expiring", username: "bruno.silva", password: supportPassword, dni: "40111003", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Bruno", lastName: "Silva", planId: basicPlanId, expiration: argentinaTimestamp(1) },
       { key: "expired", username: "elena.torres", password: supportPassword, dni: "40111004", email: process.env.DEMO_NOTIFICATION_EMAIL, firstName: "Elena", lastName: "Torres", planId: basicPlanId, expiration: argentinaTimestamp(-2) },
       ...[1, 2, 3, 4].map((n) => ({ key: `history${n}`, username: ["tomas.herrera", "camila.vega", "diego.fuentes", "julia.castro"][n - 1], password: supportPassword, dni: `4011100${4 + n}`, email: `${["tomas.herrera", "camila.vega", "diego.fuentes", "julia.castro"][n - 1]}@gymmanager.test`, firstName: ["Tomás", "Camila", "Diego", "Julia"][n - 1], lastName: ["Herrera", "Vega", "Fuentes", "Castro"][n - 1], planId: premiumPlanId, expiration: argentinaTimestamp(20) })),
@@ -298,7 +302,7 @@ async function seedDemo() {
         [bookings[key], classes[classKey], status, instructorId ? null : adminId, instructorId, notes],
       );
     }
-    await ensurePayment(client, { userId: users.active, planId: premiumPlanId, amount: 32000, expirationDays: 30, mpId: "demo-mp-approved-active", key: "demo-payment-active" });
+    await ensurePayment(client, { userId: users.active, planId: plusPlanId, amount: 26000, expirationDays: 30, mpId: "demo-mp-approved-active", key: "demo-payment-active" });
     await ensurePayment(client, { userId: users.expired, planId: basicPlanId, amount: 18000, expirationDays: -2, mpId: "demo-mp-approved-expired", key: "demo-payment-expired" });
     await ensureNotificationRun(client, { userId: users.expiring, expirationDays: 1, deliveryStatus: "sent", trigger: "manual" });
     await ensureNotificationRun(client, { userId: users.expired, expirationDays: -2, deliveryStatus: "failed", trigger: "scheduled" });

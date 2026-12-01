@@ -4,7 +4,7 @@ import FormField from "../FormField";
 import PlanComparison from "../PlanComparison";
 import { getPlansRequest, createPlanRequest, updatePlanRequest, deactivatePlanRequest, reactivatePlanRequest } from "../../services/api";
 
-const FORM_FIELDS = ["plan_type", "cost", "duration_value", "duration_unit", "class_limit", "includes_premium", "benefits"];
+const FORM_FIELDS = ["plan_type", "cost", "duration_value", "duration_unit", "class_limit", "includes_premium", "premium_monthly_limit", "benefits"];
 
 export default function PlansPanel() {
   const [plans, setPlans] = useState([]);
@@ -24,6 +24,7 @@ export default function PlansPanel() {
     benefits: "",
     class_limit: "",
     includes_premium: "false",
+    premium_monthly_limit: "",
   });
 
   const fetchPlans = async () => {
@@ -68,6 +69,7 @@ export default function PlansPanel() {
           benefits: "",
           class_limit: "",
           includes_premium: "false",
+          premium_monthly_limit: "",
         });
       } catch (err) {
         // El backend indica qué campo falló: se muestra junto al campo en vez de en un modal.
@@ -97,8 +99,9 @@ export default function PlansPanel() {
             duration_value: plan.duration_value || "",
             duration_unit: plan.duration_unit || "months",
             benefits: plan.benefits || "",
-            class_limit: plan.class_limit || "",
+            class_limit: plan.class_limit ?? "",
             includes_premium: plan.includes_premium ? "true" : "false",
+            premium_monthly_limit: plan.premium_monthly_limit ?? "",
             });
         };
 
@@ -163,6 +166,7 @@ export default function PlansPanel() {
             benefits: "",
             class_limit: "",
             includes_premium: "false",
+            premium_monthly_limit: "",
           });
         };
 
@@ -228,6 +232,9 @@ export default function PlansPanel() {
                 <option value="true">Incluidas (estándar y premium)</option>
               </select>
             </FormField>
+            <FormField id="plan-premium-monthly-limit" label="Límite mensual de premium" help="Máximo de clases premium confirmadas por mes calendario. Vacío = sin límite; solo aplica si el plan incluye premium." error={fieldErrors.premium_monthly_limit}>
+              <input name="premium_monthly_limit" type="number" min="1" step="1" placeholder="Sin límite" disabled={formData.includes_premium !== "true"} value={formData.premium_monthly_limit} onChange={handleInputChange} style={styles.input} />
+            </FormField>
             <FormField id="plan-benefits" label="Beneficios" help="Texto para el socio y el mail de confirmación (hasta 500 caracteres)." error={fieldErrors.benefits}>
               <input name="benefits" value={formData.benefits} onChange={handleInputChange} style={styles.input} />
             </FormField>
@@ -250,6 +257,7 @@ export default function PlansPanel() {
             <th style={styles.th}>Duración</th>
             <th style={styles.th}>Límite</th>
             <th style={styles.th}>Clases premium</th>
+            <th style={styles.th}>Tope premium/mes</th>
             <th style={styles.th}>Estado</th>
             <th style={styles.th}>Acciones</th>
           </tr>
@@ -270,6 +278,7 @@ export default function PlansPanel() {
               </td>
               <td style={styles.td}>{plan.class_limit === null || plan.class_limit === undefined ? "Sin límite" : `${plan.class_limit} reserva${Number(plan.class_limit) === 1 ? "" : "s"}`}</td>
               <td style={styles.td}>{plan.includes_premium ? "✓ Incluidas" : "— Solo estándar"}</td>
+              <td style={styles.td}>{plan.includes_premium ? (plan.premium_monthly_limit ?? "Sin límite") : "—"}</td>
               <td style={styles.td}>{plan.status}</td>
               <td style={styles.td}>
                 <button onClick={() => handleEdit(plan)} style={styles.editBtn}>

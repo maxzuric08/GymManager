@@ -4,7 +4,7 @@ DO $$
 DECLARE
     argentina_today DATE := (CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Buenos_Aires')::date;
     demo_password_hash TEXT := '$2b$10$SBBCyYX7n5veJEUe3RBaQeo1apeZRTTe9OjPcCQ.S/Pq0Nj2MEyfS'; -- "123456"
-    v_branch_id INTEGER; v_admin_id INTEGER; v_basic_plan_id INTEGER; v_premium_plan_id INTEGER;
+    v_branch_id INTEGER; v_admin_id INTEGER; v_basic_plan_id INTEGER; v_plus_plan_id INTEGER; v_premium_plan_id INTEGER; v_trial_plan_id INTEGER;
     v_instructor_id INTEGER; v_user_id INTEGER; v_class_id INTEGER; v_booking_id INTEGER;
     v_reminder_run_id INTEGER; v_delivery_user_id INTEGER; definition RECORD;
 BEGIN
@@ -21,21 +21,35 @@ BEGIN
       first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, email = EXCLUDED.email, phone = EXCLUDED.phone;
     SELECT admin_id INTO v_admin_id FROM administrators WHERE username = 'mariana.gomez';
 
-    INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium)
-    SELECT 'Básico', 18000, '1 mes', 'Clases estándar y hasta 4 reservas futuras activas', 4, 'active', 1, 'months', FALSE
+    INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium, premium_monthly_limit)
+    SELECT 'Básico', 18000, '1 mes', 'Clases estándar y hasta 4 reservas futuras activas', 4, 'active', 1, 'months', FALSE, NULL
     WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plan_type = 'Básico');
     UPDATE plans SET cost = 18000, duration = '1 mes', benefits = 'Clases estándar y hasta 4 reservas futuras activas',
-      class_limit = 4, status = 'active', duration_value = 1, duration_unit = 'months', includes_premium = FALSE WHERE plan_type = 'Básico';
-    INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium)
-    SELECT 'Premium', 32000, '1 mes', 'Clases estándar y premium, con reservas futuras sin límite', NULL, 'active', 1, 'months', TRUE
+      class_limit = 4, status = 'active', duration_value = 1, duration_unit = 'months', includes_premium = FALSE, premium_monthly_limit = NULL WHERE plan_type = 'Básico';
+    INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium, premium_monthly_limit)
+    SELECT 'Plus', 26000, '1 mes', 'Clases estándar sin límite y hasta 5 clases premium por mes', NULL, 'active', 1, 'months', TRUE, 5
+    WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plan_type = 'Plus');
+    UPDATE plans SET cost = 26000, duration = '1 mes', benefits = 'Clases estándar sin límite y hasta 5 clases premium por mes',
+      class_limit = NULL, status = 'active', duration_value = 1, duration_unit = 'months', includes_premium = TRUE, premium_monthly_limit = 5 WHERE plan_type = 'Plus';
+    INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium, premium_monthly_limit)
+    SELECT 'Premium', 32000, '1 mes', 'Clases estándar y premium, con reservas futuras sin límite', NULL, 'active', 1, 'months', TRUE, NULL
     WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plan_type = 'Premium');
     UPDATE plans SET cost = 32000, duration = '1 mes', benefits = 'Clases estándar y premium, con reservas futuras sin límite',
-      class_limit = NULL, status = 'active', duration_value = 1, duration_unit = 'months', includes_premium = TRUE WHERE plan_type = 'Premium';
+      class_limit = NULL, status = 'active', duration_value = 1, duration_unit = 'months', includes_premium = TRUE, premium_monthly_limit = NULL WHERE plan_type = 'Premium';
+    INSERT INTO plans (plan_type, cost, duration, benefits, class_limit, status, duration_value, duration_unit, includes_premium, premium_monthly_limit, is_trial)
+    SELECT 'Día de prueba', 0, '1 día', 'Acceso de prueba para validar el circuito de alta y correos', 1, 'active', 1, 'days', FALSE, NULL, TRUE
+    WHERE NOT EXISTS (SELECT 1 FROM plans WHERE plan_type = 'Día de prueba');
+    UPDATE plans SET cost = 0, duration = '1 día', benefits = 'Acceso de prueba para validar el circuito de alta y correos', class_limit = 1,
+      status = 'active', duration_value = 1, duration_unit = 'days', includes_premium = FALSE, premium_monthly_limit = NULL, is_trial = TRUE WHERE plan_type = 'Día de prueba';
     SELECT plan_id INTO v_basic_plan_id FROM plans WHERE plan_type = 'Básico' ORDER BY plan_id LIMIT 1;
+    SELECT plan_id INTO v_plus_plan_id FROM plans WHERE plan_type = 'Plus' ORDER BY plan_id LIMIT 1;
     SELECT plan_id INTO v_premium_plan_id FROM plans WHERE plan_type = 'Premium' ORDER BY plan_id LIMIT 1;
+    SELECT plan_id INTO v_trial_plan_id FROM plans WHERE plan_type = 'Día de prueba' ORDER BY plan_id LIMIT 1;
     UPDATE users SET plan_id = v_basic_plan_id WHERE username = 'juan123' AND plan_id IN (SELECT plan_id FROM plans WHERE plan_type = 'Mensual');
-    DELETE FROM plans p WHERE p.plan_type = 'Mensual' AND NOT EXISTS (SELECT 1 FROM users u WHERE u.plan_id = p.plan_id);
-    INSERT INTO plan_branch (plan_id, branch_id) VALUES (v_basic_plan_id, v_branch_id), (v_premium_plan_id, v_branch_id) ON CONFLICT DO NOTHING;
+    UPDATE users SET plan_id = v_basic_plan_id WHERE plan_id IN (SELECT plan_id FROM plans WHERE plan_type IN ('Mensual', 'Demo mensual'));
+    UPDATE payments SET plan_id = v_basic_plan_id WHERE plan_id IN (SELECT plan_id FROM plans WHERE plan_type IN ('Mensual', 'Demo mensual'));
+    DELETE FROM plans WHERE plan_type IN ('Mensual', 'Demo mensual');
+    INSERT INTO plan_branch (plan_id, branch_id) VALUES (v_basic_plan_id, v_branch_id), (v_plus_plan_id, v_branch_id), (v_premium_plan_id, v_branch_id), (v_trial_plan_id, v_branch_id) ON CONFLICT DO NOTHING;
 
     FOR definition IN SELECT * FROM (VALUES
       ('sofia.romero','Sofía','Romero','Yoga y movilidad','sofia.romero@gymmanager.test','30111222','08:00','13:00','active'),
@@ -53,7 +67,7 @@ BEGIN
 
     FOR definition IN SELECT * FROM (VALUES
       ('lucas.perez',NULL::text,'Lucas','Pérez','40111001','lucas.perez@gymmanager.test',NULL::integer),
-      ('valentina.rojas','premium','Valentina','Rojas','40111002','valentina.rojas@gymmanager.test',30),
+      ('valentina.rojas','plus','Valentina','Rojas','40111002','valentina.rojas@gymmanager.test',30),
       ('bruno.silva','basic','Bruno','Silva','40111003','bruno.silva@gymmanager.test',1),
       ('elena.torres','basic','Elena','Torres','40111004','elena.torres@gymmanager.test',-2),
       ('tomas.herrera','premium','Tomás','Herrera','40111005','tomas.herrera@gymmanager.test',20),
@@ -62,7 +76,7 @@ BEGIN
       ('julia.castro','premium','Julia','Castro','40111008','julia.castro@gymmanager.test',20)
     ) AS d(username,plan_code,first_name,last_name,dni,email,expiration_days) LOOP
       INSERT INTO users (branch_id,plan_id,username,password,dni,first_name,last_name,email,phone,birth_date,user_status,plan_expiration_date)
-      VALUES (v_branch_id,CASE definition.plan_code WHEN 'basic' THEN v_basic_plan_id WHEN 'premium' THEN v_premium_plan_id ELSE NULL END,
+      VALUES (v_branch_id,CASE definition.plan_code WHEN 'basic' THEN v_basic_plan_id WHEN 'plus' THEN v_plus_plan_id WHEN 'premium' THEN v_premium_plan_id ELSE NULL END,
         definition.username,demo_password_hash,definition.dni,definition.first_name,definition.last_name,definition.email,
         '11111111' || RIGHT(definition.dni,1),'1992-03-15','active',CASE WHEN definition.expiration_days IS NULL THEN NULL
           ELSE ((argentina_today + definition.expiration_days)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires') END)
@@ -133,11 +147,11 @@ BEGIN
     END LOOP;
 
     FOR definition IN SELECT * FROM (VALUES
-      ('valentina.rojas','premium',32000::numeric,'sandbox-approved-active','seed-payment-active',30),
+      ('valentina.rojas','plus',26000::numeric,'sandbox-approved-active','seed-payment-active',30),
       ('elena.torres','basic',18000::numeric,'sandbox-approved-expired','seed-payment-expired',-2)
     ) AS d(username,plan_code,amount,mp_payment_id,external_reference,expiration_days) LOOP
       SELECT users.user_id INTO v_user_id FROM users WHERE username=definition.username;
-      UPDATE payments SET user_id=v_user_id,plan_id=CASE definition.plan_code WHEN 'premium' THEN v_premium_plan_id ELSE v_basic_plan_id END,
+      UPDATE payments SET user_id=v_user_id,plan_id=CASE definition.plan_code WHEN 'premium' THEN v_premium_plan_id WHEN 'plus' THEN v_plus_plan_id ELSE v_basic_plan_id END,
         amount=definition.amount,payment_date=CURRENT_TIMESTAMP - INTERVAL '5 days',
         expiry_date=((argentina_today + definition.expiration_days)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires'),
         payment_status='approved',payment_method='mercadopago_sandbox',mp_payment_id=definition.mp_payment_id,
@@ -145,7 +159,7 @@ BEGIN
         approved_at=CURRENT_TIMESTAMP - INTERVAL '5 days',processed_at=CURRENT_TIMESTAMP - INTERVAL '5 days'
       WHERE external_reference=definition.external_reference;
       IF NOT FOUND THEN INSERT INTO payments (user_id,plan_id,amount,payment_date,expiry_date,payment_status,payment_method,mp_payment_id,preference_id,external_reference,status_detail,currency,approved_at,processed_at)
-        VALUES (v_user_id,CASE definition.plan_code WHEN 'premium' THEN v_premium_plan_id ELSE v_basic_plan_id END,definition.amount,CURRENT_TIMESTAMP - INTERVAL '5 days',
+        VALUES (v_user_id,CASE definition.plan_code WHEN 'premium' THEN v_premium_plan_id WHEN 'plus' THEN v_plus_plan_id ELSE v_basic_plan_id END,definition.amount,CURRENT_TIMESTAMP - INTERVAL '5 days',
           ((argentina_today + definition.expiration_days)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires'),'approved','mercadopago_sandbox',definition.mp_payment_id,
           'demo-preference-' || definition.username,definition.external_reference,'approved','ARS',CURRENT_TIMESTAMP - INTERVAL '5 days',CURRENT_TIMESTAMP - INTERVAL '5 days'); END IF;
     END LOOP;
